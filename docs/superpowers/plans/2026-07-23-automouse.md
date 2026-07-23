@@ -1532,7 +1532,7 @@ public class MouseMessageTranslatorTests
     public void Negative_Wheel_Delta_Is_Signed()
     {
         // high word 0xFF88 as int16 = -120
-        uint mouseData = (uint)(unchecked((short)-120)) << 16;
+        uint mouseData = unchecked((uint)(short)-120) << 16;
         var (_, delta) = MouseMessageTranslator.Translate(Win32Constants.WM_MOUSEWHEEL, mouseData);
         Assert.Equal(-120, delta);
     }
