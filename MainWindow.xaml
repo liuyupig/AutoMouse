@@ -1,0 +1,9 @@
+<Window x:Class="AutoMouse.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AutoMouse" Height="500" Width="820"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <TextBlock Text="AutoMouse (scaffold)" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20"/>
+    </Grid>
+</Window>
