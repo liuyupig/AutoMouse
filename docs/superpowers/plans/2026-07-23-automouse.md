@@ -455,7 +455,7 @@ public class EventAggregatorTests
         Assert.Equal(2, steps.Count);
         Assert.All(steps, s => Assert.Equal(ActionType.LeftClick, s.Type));
         Assert.Equal(0, steps[0].DelayBeforeMs);
-        Assert.Equal(100, steps[1].DelayBeforeMs); // 110 - 10
+        Assert.Equal(110, steps[1].DelayBeforeMs); // up2(120) - up1(10): consistent per-step AbsTime convention
     }
 
     [Fact]
