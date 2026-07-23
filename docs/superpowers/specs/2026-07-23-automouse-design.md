@@ -31,11 +31,11 @@
 | 层 | 职责 | 依赖 |
 |---|---|---|
 | **UI**（WPF / MVVM） | `MainWindow` + `MainViewModel`，编排下面三层，显示步骤列表与状态 | Core、Persistence |
-| **Core**（领域逻辑） | 操作步骤模型、脚本、录制器、播放器、热键服务 | Win32 |
+| **Core**（领域逻辑，无 WPF UI） | 操作步骤模型、脚本、录制器、播放器、热键服务 | Win32 |
 | **Win32**（互操作） | P/Invoke 封装：全局钩子、`SendInput`、热键、光标 | 无 |
 | **Persistence** | JSON 读写脚本 | Core（数据模型） |
 
-设计原则：**Core 层不直接依赖 UI**，且把「纯逻辑」（步骤聚合、延迟/倍速计算、JSON 往返）与「Win32 调用」分离，使纯逻辑可单元测试。
+设计原则：**Core 层不依赖 WPF UI**（录制器/播放器/热键依赖 Win32 互操作），且把「纯逻辑」（步骤聚合、延迟/倍速计算、JSON 往返）与「Win32 调用」分离，使纯逻辑可单元测试。各层是同一项目内的逻辑文件夹分层。
 
 ## 3. 数据模型
 
@@ -70,7 +70,7 @@
 集中所有 P/Invoke，封装为静态类 `NativeMethods`，含结构体与常量。涉及：
 
 - **全局鼠标钩子**：`SetWindowsHookEx(WH_MOUSE_LL)` / `UnhookWindowsHookEx` / `CallNextHookEx`，回调读 `MSLLHOOKSTRUCT`（含 `pt` 坐标、`mouseData`、`time`）。
-- **回放**：`SendInput`，配合 `MOUSEINPUT`。绝对定位使用 `MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_MOVE`，并加 `MOUSEEVENTF_VIRTUALDESK` 以多显示器归一化：`absX = (x * 65535) / virtualWidth`，`absY = (y * 65535) / virtualHeight`，虚拟屏尺寸取自 `GetSystemMetrics(SM_CXVIRTUALSCREEN / SM_CYVIRTUALSCREEN)`。
+- **回放**：定位用 `SetCursorPos(x, y)`（像素精确，原生支持多显示器，无需 0–65535 归一化），按钮/滚轮动作用 `SendInput` 配合 `MOUSEINPUT`（`MOUSEEVENTF_LEFTDOWN/UP`、`MOUSEEVENTF_WHEEL` 等，不带 `ABSOLUTE`，作用于当前光标位置）。
 - **光标**：`GetCursorPos` / `SetCursorPos`（回放移动前的对齐用）。
 - **全局热键**：`RegisterHotKey` / `UnregisterHotKey`（基于窗口句柄 `WM_HOTKEY`）。
 
@@ -103,7 +103,7 @@
 - 对每次循环、每个步骤：
   1. 若 `CancellationToken` 已取消 → 立即跳出并返回。
   2. `await Task.Delay(max(0, step.DelayBeforeMs) / SpeedMultiplier, ct)`。
-  3. 按 `Type` 执行 `SendInput`（移动 → 绝对定位移动；点击 → down/up；双击 → 两次 down/up；拖拽 → down、移动到终点、up；滚轮 → `MOUSEEVENTF_WHEEL` 带 delta）。
+  3. 按 `Type` 执行（`SetCursorPos` 定位 + `SendInput` 按钮/滚轮：移动 → 仅定位；点击 → down/up；双击 → 两次 down/up；拖拽 → down、定位终点、up；滚轮 → `MOUSEEVENTF_WHEEL` 带 delta）。
   4. 通过进度回调把「当前步骤索引」回报给 UI（Dispatcher 切线程）以高亮。
 - `LoopCount == 0` 无限循环，直到取消。
 
