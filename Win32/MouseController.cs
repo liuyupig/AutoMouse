@@ -6,11 +6,16 @@ namespace AutoMouse.Win32;
 /// <summary>Performs concrete mouse actions via SetCursorPos + SendInput.</summary>
 internal static class MouseController
 {
-    public static void MoveTo(int x, int y) => NativeMethods.SetCursorPos(x, y);
+    public static void MoveTo(int x, int y)
+    {
+        if (!NativeMethods.SetCursorPos(x, y))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({x},{y}) failed; last error {Marshal.GetLastWin32Error()}");
+    }
 
     public static void Click(MouseButton button, int x, int y)
     {
-        NativeMethods.SetCursorPos(x, y);
+        if (!NativeMethods.SetCursorPos(x, y))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({x},{y}) failed; last error {Marshal.GetLastWin32Error()}");
         var (down, up) = ButtonFlags(button);
         Send(down);
         Send(up);
@@ -18,22 +23,26 @@ internal static class MouseController
 
     public static void DoubleClick(int x, int y)
     {
-        NativeMethods.SetCursorPos(x, y);
+        if (!NativeMethods.SetCursorPos(x, y))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({x},{y}) failed; last error {Marshal.GetLastWin32Error()}");
         var (down, up) = ButtonFlags(MouseButton.Left);
         Send(down); Send(up); Send(down); Send(up);
     }
 
     public static void Drag(int fromX, int fromY, int toX, int toY)
     {
-        NativeMethods.SetCursorPos(fromX, fromY);
+        if (!NativeMethods.SetCursorPos(fromX, fromY))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({fromX},{fromY}) failed; last error {Marshal.GetLastWin32Error()}");
         Send(Win32Constants.MOUSEEVENTF_LEFTDOWN);
-        NativeMethods.SetCursorPos(toX, toY);
+        if (!NativeMethods.SetCursorPos(toX, toY))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({toX},{toY}) failed; last error {Marshal.GetLastWin32Error()}");
         Send(Win32Constants.MOUSEEVENTF_LEFTUP);
     }
 
     public static void Scroll(int x, int y, int delta)
     {
-        NativeMethods.SetCursorPos(x, y);
+        if (!NativeMethods.SetCursorPos(x, y))
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SetCursorPos({x},{y}) failed; last error {Marshal.GetLastWin32Error()}");
         Send(Win32Constants.MOUSEEVENTF_WHEEL, (uint)delta);
     }
 
@@ -61,6 +70,8 @@ internal static class MouseController
                 }
             }
         };
-        NativeMethods.SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        uint sent = NativeMethods.SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        if (sent == 0)
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: SendInput returned 0 (flags=0x{flags:X}); last error {Marshal.GetLastWin32Error()}");
     }
 }

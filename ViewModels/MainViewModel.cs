@@ -31,6 +31,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _recorder.StepsUpdated += OnStepsUpdated;
         _hotkeys.Triggered += OnHotkey;
+        Steps.CollectionChanged += (_, _) => RefreshCommands();
     }
 
     public void AttachHotkeys(IntPtr hwnd)
@@ -54,7 +55,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         Steps.Clear();
         foreach (var s in steps) Steps.Add(s);
-        Status = $"录制中 · 已捕获 {Steps.Count} 步";
+        Status = State == AppState.Recording
+            ? $"录制中 · 已捕获 {Steps.Count} 步"
+            : $"已录制 {Steps.Count} 步";
     }
 
     [RelayCommand(CanExecute = nameof(CanRecord))]

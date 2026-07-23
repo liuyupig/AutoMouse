@@ -15,8 +15,12 @@ public static class ScriptRepository
 
     public static string ToJson(MacroScript script) => JsonSerializer.Serialize(script, Options);
 
-    public static MacroScript FromJson(string json) =>
-        JsonSerializer.Deserialize<MacroScript>(json) ?? new MacroScript();
+    public static MacroScript FromJson(string json)
+    {
+        var script = JsonSerializer.Deserialize<MacroScript>(json) ?? new MacroScript();
+        script.Steps ??= new List<ActionStep>();
+        return script;
+    }
 
     public static void Save(MacroScript script, string path) =>
         File.WriteAllText(path, ToJson(script));
