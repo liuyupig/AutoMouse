@@ -95,6 +95,8 @@
 - **滚轮**：`MOUSEWHEEL` → `Scroll` 步骤（`ScrollDelta = HIWORD(mouseData)`）。
 - **延迟**：每步 `DelayBeforeMs = 当前事件时间戳 − 上一已输出步骤事件时间戳`（首步为 0）。
 
+> 实现注记：`EventAggregator` 是对**整个事件流**的纯函数（便于单测）。实时录制时，移动压缩/点击/拖拽/滚轮即时输出；**双击合并**需要回看上一步，作为 `Stop()` 时的最终扫描处理（即录制中可能先显示为两个单击，停止时合并为双击），避免实时修订已显示步骤的复杂度。
+
 ### 5.3 `MacroPlayer`（播放器）
 
 - `PlayAsync(MacroScript, CancellationToken)`：在后台 `Task` 执行。
