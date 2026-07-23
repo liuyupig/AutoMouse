@@ -1237,7 +1237,7 @@ public class MacroPlayerTests
         var player = new MacroPlayer(exec);
         var cts = new CancellationTokenSource();
         cts.Cancel();
-        await Assert.ThrowsAsync<OperationCanceledException>(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => player.PlayAsync(Script(1, Click(1)), cts.Token));
         Assert.Empty(exec.Executed);
     }
@@ -1268,7 +1268,7 @@ public class MacroPlayerTests
         var play = player.PlayAsync(Script(0, Click(1, delay: 5)), cts.Token); // 0 = infinite
         await Task.Delay(120);
         cts.Cancel();
-        await Assert.ThrowsAsync<OperationCanceledException>(() => play);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => play);
         Assert.NotEmpty(exec.Executed); // at least one loop ran
     }
 
