@@ -38,4 +38,34 @@ public class PlaybackTimingTests
         Assert.Equal(500, PlaybackTiming.ActualDelayMs(Step(500), 0.0));
         Assert.Equal(500, PlaybackTiming.ActualDelayMs(Step(500), -2.0));
     }
+
+    [Fact]
+    public void Distribute_Sums_To_Total_With_Correct_Length()
+    {
+        var d = PlaybackTiming.Distribute(400, 4);
+        Assert.Equal(4, d.Length);
+        Assert.Equal(400, d.Sum());
+    }
+
+    [Fact]
+    public void Distribute_Eases_Middle_Segments_Larger_Than_Ends()
+    {
+        var d = PlaybackTiming.Distribute(400, 4);
+        Assert.True(d[1] > d[0]);
+        Assert.True(d[2] > d[3]);
+    }
+
+    [Fact]
+    public void Distribute_All_Segments_NonNegative()
+    {
+        var d = PlaybackTiming.Distribute(80, 8);
+        Assert.All(d, x => Assert.True(x >= 0));
+    }
+
+    [Fact]
+    public void Distribute_Handles_Single_Segment()
+    {
+        Assert.Equal(new[] { 123 }, PlaybackTiming.Distribute(123, 1));
+        Assert.Empty(PlaybackTiming.Distribute(123, 0));
+    }
 }
