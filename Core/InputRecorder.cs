@@ -75,7 +75,7 @@ public sealed class InputRecorder : IDisposable
         {
             var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
             var (type, scroll) = MouseMessageTranslator.Translate(wParam.ToInt32(), info.mouseData);
-            if (type.HasValue)
+            if (type.HasValue && type.Value != RawEventType.MouseMove)
                 _events.Enqueue(new RawEvent(type.Value, info.pt.X, info.pt.Y, scroll, info.time));
         }
         return NativeMethods.CallNextHookEx(_hook, nCode, wParam, lParam);

@@ -1,37 +1,40 @@
+// AutoMouse.Tests/EventAggregatorTests.cs
 using AutoMouse.Core;
 using Xunit;
-
-namespace AutoMouse.Tests;
 
 public class EventAggregatorTests
 {
     private static IReadOnlyList<ActionStep> Aggregate(params RawEvent[] events) =>
         EventAggregator.Aggregate(events);
 
+    private const int H = RecordingThresholds.DefaultTargetSize / 2; // 12
+
     [Fact]
-    public void Single_Left_Click_Becomes_LeftClick_With_Zero_Delay()
+    public void Single_Left_Click_Becomes_LeftClick_With_Default_Rect()
     {
         var steps = Aggregate(
-            new RawEvent(RawEventType.LeftDown, 10, 10, 0, 0),
-            new RawEvent(RawEventType.LeftUp, 10, 10, 0, 10));
+            new RawEvent(RawEventType.LeftDown, 100, 100, 0, 0),
+            new RawEvent(RawEventType.LeftUp, 100, 100, 0, 10));
         var s = Assert.Single(steps);
         Assert.Equal(ActionType.LeftClick, s.Type);
-        Assert.Equal(10, s.X);
+        Assert.Equal(100 - H, s.X);                       // rect top-left
+        Assert.Equal(100 - H, s.Y);
+        Assert.Equal(RecordingThresholds.DefaultTargetSize, s.Width);
+        Assert.Equal(RecordingThresholds.DefaultTargetSize, s.Height);
         Assert.Equal(0, s.DelayBeforeMs);
     }
 
     [Fact]
-    public void Left_Drag_Becomes_Drag_Step()
+    public void Left_Drag_Becomes_Drag_With_Start_And_End_Rects()
     {
         var steps = Aggregate(
             new RawEvent(RawEventType.LeftDown, 10, 10, 0, 0),
             new RawEvent(RawEventType.LeftUp, 200, 200, 0, 200));
         var s = Assert.Single(steps);
         Assert.Equal(ActionType.Drag, s.Type);
-        Assert.Equal(10, s.X);
-        Assert.Equal(10, s.Y);
-        Assert.Equal(200, s.DragEndX);
-        Assert.Equal(200, s.DragEndY);
+        Assert.Equal(10 - H, s.X);
+        Assert.Equal(200 - H, s.DragEndX);
+        Assert.Equal(RecordingThresholds.DefaultTargetSize, s.DragEndWidth);
     }
 
     [Fact]
@@ -44,6 +47,7 @@ public class EventAggregatorTests
             new RawEvent(RawEventType.LeftUp, 11, 11, 0, 110));
         var s = Assert.Single(steps);
         Assert.Equal(ActionType.DoubleClick, s.Type);
+        Assert.Equal(RecordingThresholds.DefaultTargetSize, s.Width);
     }
 
     [Fact]
@@ -57,16 +61,17 @@ public class EventAggregatorTests
         Assert.Equal(2, steps.Count);
         Assert.All(steps, s => Assert.Equal(ActionType.LeftClick, s.Type));
         Assert.Equal(0, steps[0].DelayBeforeMs);
-        Assert.Equal(110, steps[1].DelayBeforeMs); // up2(120) - up1(10): consistent per-step AbsTime convention
+        Assert.Equal(110, steps[1].DelayBeforeMs);
     }
 
     [Fact]
-    public void Scroll_Event_Becomes_Scroll_Step_With_Delta()
+    public void Scroll_Event_Becomes_Scroll_Step_With_Delta_And_Rect()
     {
         var steps = Aggregate(new RawEvent(RawEventType.Wheel, 50, 50, 120, 0));
         var s = Assert.Single(steps);
         Assert.Equal(ActionType.Scroll, s.Type);
         Assert.Equal(120, s.ScrollDelta);
+        Assert.Equal(RecordingThresholds.DefaultTargetSize, s.Width);
     }
 
     [Fact]
@@ -84,40 +89,21 @@ public class EventAggregatorTests
     }
 
     [Fact]
-    public void Moves_Within_Threshold_Are_Compressed()
-    {
-        // First move emits; subsequent tiny, fast moves are skipped; a far move emits.
-        var steps = Aggregate(
-            new RawEvent(RawEventType.MouseMove, 0, 0, 0, 0),
-            new RawEvent(RawEventType.MouseMove, 1, 1, 0, 10),   // dist ~1 < 5, time 10 < 50 -> skip
-            new RawEvent(RawEventType.MouseMove, 2, 2, 0, 20),   // dist ~2 < 5, time 20 < 50 -> skip
-            new RawEvent(RawEventType.MouseMove, 100, 100, 0, 200)); // dist large -> emit
-        Assert.Equal(2, steps.Count);
-        Assert.All(steps, s => Assert.Equal(ActionType.MouseMove, s.Type));
-        Assert.Equal(0, steps[0].X);
-        Assert.Equal(100, steps[1].X);
-        Assert.Equal(200, steps[1].DelayBeforeMs); // 200 - 0
-    }
-
-    [Fact]
-    public void Move_Emits_On_Time_Threshold_Even_If_Close()
+    public void MouseMove_Events_Are_Ignored()
     {
         var steps = Aggregate(
             new RawEvent(RawEventType.MouseMove, 0, 0, 0, 0),
-            new RawEvent(RawEventType.MouseMove, 1, 1, 0, 60)); // dist small but time 60 >= 50 -> emit
-        Assert.Equal(2, steps.Count);
+            new RawEvent(RawEventType.MouseMove, 999, 999, 0, 50),
+            new RawEvent(RawEventType.LeftDown, 10, 10, 0, 60),
+            new RawEvent(RawEventType.LeftUp, 10, 10, 0, 70));
+        Assert.Single(steps);
+        Assert.Equal(ActionType.LeftClick, steps[0].Type);
     }
 
     [Fact]
-    public void Up_Without_Down_Is_Ignored()
-    {
-        var steps = Aggregate(new RawEvent(RawEventType.LeftUp, 10, 10, 0, 0));
-        Assert.Empty(steps);
-    }
+    public void Up_Without_Down_Is_Ignored() =>
+        Assert.Empty(Aggregate(new RawEvent(RawEventType.LeftUp, 10, 10, 0, 0)));
 
     [Fact]
-    public void Empty_Input_Produces_Empty_Output()
-    {
-        Assert.Empty(Aggregate());
-    }
+    public void Empty_Input_Produces_Empty_Output() => Assert.Empty(Aggregate());
 }
