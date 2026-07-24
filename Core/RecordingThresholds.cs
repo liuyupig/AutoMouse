@@ -8,4 +8,5 @@ public static class RecordingThresholds
     public const int ClickTimeMs = 500;
     public const int DoubleClickTimeMs = 400;
     public const int DoubleClickMovePx = 5;
+    public const int DefaultTargetSize = 24;
 }

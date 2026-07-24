@@ -32,4 +32,21 @@ public class CoreModelsTests
         Assert.Equal(5, e.X);
         Assert.Equal(12345L, e.TimestampMs);
     }
+
+    [Fact]
+    public void Rect_Fields_Default_Null_And_Round_Trip_Through_Record_Equality()
+    {
+        var a = new ActionStep(ActionType.LeftClick, 5, 6, MouseButton.Left, null, null, null, 0);
+        Assert.Null(a.Width);
+        Assert.Null(a.Height);
+        Assert.Null(a.DragEndWidth);
+        Assert.Null(a.DragEndHeight);
+
+        var b = new ActionStep(ActionType.LeftClick, 5, 6, MouseButton.Left, null, null, null, 0,
+                              width: 24, height: 24);
+        var copy = b with { };
+        Assert.Equal(b, copy);          // record value equality includes new fields
+        Assert.NotEqual(a, b);          // null != 24
+        Assert.Equal(24, b.Width);
+    }
 }

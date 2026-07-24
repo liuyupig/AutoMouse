@@ -14,6 +14,12 @@ public sealed record ActionStep
     public int? DragEndY { get; set; }
     public int DelayBeforeMs { get; set; }
 
+    // Target rectangle (top-left = X,Y). Null/0 ⇒ exact point. New in anchor-rect refactor.
+    public int? Width { get; set; }
+    public int? Height { get; set; }
+    public int? DragEndWidth { get; set; }   // drag end-rect size
+    public int? DragEndHeight { get; set; }
+
     [JsonIgnore]
     public string Detail => Type switch
     {
@@ -27,15 +33,17 @@ public sealed record ActionStep
     public ActionStep() { }
 
     public ActionStep(ActionType type, int x, int y, MouseButton? button,
-                      int? scrollDelta, int? dragEndX, int? dragEndY, int delayBeforeMs)
+                      int? scrollDelta, int? dragEndX, int? dragEndY, int delayBeforeMs,
+                      int? width = null, int? height = null,
+                      int? dragEndWidth = null, int? dragEndHeight = null)
     {
         Type = type;
-        X = x;
-        Y = y;
+        X = x; Y = y;
         Button = button;
         ScrollDelta = scrollDelta;
-        DragEndX = dragEndX;
-        DragEndY = dragEndY;
+        DragEndX = dragEndX; DragEndY = dragEndY;
         DelayBeforeMs = delayBeforeMs;
+        Width = width; Height = height;
+        DragEndWidth = dragEndWidth; DragEndHeight = dragEndHeight;
     }
 }
