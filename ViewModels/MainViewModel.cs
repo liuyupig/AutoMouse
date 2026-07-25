@@ -240,7 +240,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void Save()
     {
         if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
-        var dlg = new SaveFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json", FileName = "macro.json" };
+        string defaultName = DefaultSaveFileName();
+        var dlg = new SaveFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json", FileName = defaultName };
         if (dlg.ShowDialog() != true) return;
         var script = new MacroScript
         {
@@ -251,6 +252,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         };
         ScriptRepository.Save(script, dlg.FileName);
         Status = $"已保存到 {dlg.FileName}";
+    }
+
+    private string DefaultSaveFileName()
+    {
+        int actionCount = Steps.Count(s => s.Type != ActionType.Wait);
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmm");
+        return $"macro-{actionCount}steps-{stamp}.json";
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveOrLoad))]
