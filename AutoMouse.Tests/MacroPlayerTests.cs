@@ -177,4 +177,17 @@ public class MacroPlayerTests
         Assert.Equal(2, reports.Count);
         Assert.Equal(0, reports[0].StepIndex);
     }
+
+    [Fact]
+    public async Task Straight_MoveMode_Produces_Collinear_Waypoints()
+    {
+        var e = new FakeExecutor { Pos = new IntPoint(0, 100) };   // start on the line y=100
+        var step = new ActionStep(ActionType.LeftClick, 300, 100, MouseButton.Left, null, null, null, 0)
+            { MoveMode = MoveMode.Straight };
+        await new MacroPlayer(e, new Random(1)).PlayAsync(
+            new MacroScript { LoopCount = 1, SpeedMultiplier = 1.0, Steps = new() { step } },
+            CancellationToken.None);
+        // every Move waypoint lies on y=100 (no lateral jitter)
+        Assert.All(e.Calls.OfType<FakeExecutor.Call.Move>(), m => Assert.Equal(100, m.Y));
+    }
 }

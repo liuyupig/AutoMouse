@@ -30,7 +30,8 @@ public sealed class MacroPlayer
                 var step = script.Steps[i];
                 progress?.Report(new PlaybackProgress(i, n, loop));
 
-                int wait = PlaybackTiming.ActualDelayMs(step, _speedMultiplier);
+                int rawDelay = PlaybackTiming.RandomDelayMs(step, _rng);
+                int wait = (int)Math.Round(rawDelay / _speedMultiplier);
                 if (wait > 0) await Task.Delay(wait, ct).ConfigureAwait(false);
 
                 ct.ThrowIfCancellationRequested();
@@ -82,12 +83,13 @@ public sealed class MacroPlayer
 
     private async Task PlayDragAsync(ActionStep step, CancellationToken ct)
     {
+        var mode = step.MoveMode ?? MoveMode.Human;
         var start = SampleLanding(step.X, step.Y, step.Width, step.Height);
         var end = SampleLanding(step.DragEndX ?? step.X, step.DragEndY ?? step.Y,
                                  step.DragEndWidth, step.DragEndHeight);
-        await WalkPathAsync(start, ct);
+        await WalkPathAsync(start, mode, ct);
         _executor.SendButtonDown(MouseButton.Left);
-        await WalkPathAsync(end, ct);
+        await WalkPathAsync(end, mode, ct);
         _executor.SendButtonUp(MouseButton.Left);
         _lastPoint = end;
     }
@@ -95,13 +97,15 @@ public sealed class MacroPlayer
     private async Task MoveToLandingAsync(ActionStep step, CancellationToken ct)
     {
         var landing = SampleLanding(step.X, step.Y, step.Width, step.Height);
-        await WalkPathAsync(landing, ct);
+        await WalkPathAsync(landing, step.MoveMode ?? MoveMode.Human, ct);
         _lastPoint = landing;
     }
 
-    private async Task WalkPathAsync(IntPoint to, CancellationToken ct)
+    private async Task WalkPathAsync(IntPoint to, MoveMode mode, CancellationToken ct)
     {
-        var path = HumanMousePath.Generate(_lastPoint, to, _rng);
+        var path = mode == MoveMode.Straight
+            ? StraightPath.Generate(_lastPoint, to)
+            : HumanMousePath.Generate(_lastPoint, to, _rng);
         if (path.Count <= 1) { _executor.MoveTo(to.X, to.Y); _lastPoint = to; return; }
 
         int totalMs = MoveTiming.DurationMs(Distance(_lastPoint, to), _speedMultiplier);
