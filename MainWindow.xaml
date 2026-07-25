@@ -58,6 +58,10 @@
                 <DataGridTextColumn Header="类型" Binding="{Binding Type}" IsReadOnly="True" Width="110"/>
                 <DataGridTextColumn Header="X" Binding="{Binding X, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
                 <DataGridTextColumn Header="Y" Binding="{Binding Y, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                <DataGridTextColumn Header="宽" Binding="{Binding Width, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
+                <DataGridTextColumn Header="高" Binding="{Binding Height, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
+                <DataGridTextColumn Header="终宽" Binding="{Binding DragEndWidth, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
+                <DataGridTextColumn Header="终高" Binding="{Binding DragEndHeight, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
                 <DataGridTextColumn Header="延迟(ms)" Binding="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
                 <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*" IsReadOnly="True"/>
             </DataGrid.Columns>

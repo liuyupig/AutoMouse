@@ -19,6 +19,11 @@ public partial class OverlayWindow : Window
     private static readonly Brush RectStroke = new SolidColorBrush(Color.FromArgb(0xB0, 0x00, 0xBF, 0xFF));
     private static readonly Brush HandleFill = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xD7, 0x00));
     private static readonly Brush LineStroke = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xD7, 0x00));
+    // Drag end-rect (distinct orange) + dashed start->end connector, per spec §9.
+    private static readonly Brush EndRectFill = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xA5, 0x00));
+    private static readonly Brush EndRectStroke = new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xA5, 0x00));
+    private static readonly Brush DashLineStroke = new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xA5, 0x00));
+    private static readonly DoubleCollection DashPattern = new() { 4.0, 3.0 };
 
     private ObservableCollection<ActionStep>? _steps;
     private Action<int>? _stepMutated;  // index of the step that was edited
@@ -104,6 +109,32 @@ public partial class OverlayWindow : Window
             AddHandle(rect.X, rect.Bottom, (s, HitRegion.CornerBL));
             AddHandle(rect.Right, rect.Bottom, (s, HitRegion.CornerBR));
             centers.Add(new Point(rect.Center.X, rect.Center.Y));
+
+            // Drag: also draw the end rect (orange, dashed border) and a dashed
+            // line from start-center to end-center, per spec §9.
+            if (s.Type == ActionType.Drag)
+            {
+                var endRect = EndRectOf(s);
+                var endBody = new Rectangle
+                {
+                    Width = DipX(endRect.Width), Height = DipY(endRect.Height),
+                    Fill = EndRectFill, Stroke = EndRectStroke, StrokeThickness = 1.5,
+                    StrokeDashArray = DashPattern,
+                    Tag = (s, HitRegion.Body),
+                };
+                Canvas.SetLeft(endBody, DipX(endRect.X - _originX));
+                Canvas.SetTop(endBody, DipY(endRect.Y - _originY));
+                Surface.Children.Add(endBody);
+
+                var dash = new Line
+                {
+                    X1 = DipX(rect.Center.X - _originX), Y1 = DipY(rect.Center.Y - _originY),
+                    X2 = DipX(endRect.Center.X - _originX), Y2 = DipY(endRect.Center.Y - _originY),
+                    Stroke = DashLineStroke, StrokeThickness = 1.5,
+                    StrokeDashArray = DashPattern,
+                };
+                Surface.Children.Insert(0, dash); // lines under rects
+            }
         }
         // connector lines between consecutive centers (shortest distance)
         for (int i = 1; i < centers.Count; i++)
@@ -133,8 +164,19 @@ public partial class OverlayWindow : Window
     private static IntRect RectOf(ActionStep s)
     {
         int w = s.Width ?? 0, h = s.Height ?? 0;
-        // For drag we draw the start rect; the connector line (already drawn) shows the end.
+        // Start rect (top-left at X,Y). For drag the end rect is drawn separately by Redraw.
         return new IntRect(s.X, s.Y, Math.Max(w, 1), Math.Max(h, 1));
+    }
+
+    /// <summary>End rect for a drag step. DragEndX/Y fall back to X/Y; size falls back to
+    /// the start rect size, then to 1 so the rect is always visible. Width/Height clamped ≥1.</summary>
+    private static IntRect EndRectOf(ActionStep s)
+    {
+        int ex = s.DragEndX ?? s.X;
+        int ey = s.DragEndY ?? s.Y;
+        int ew = Math.Max(s.DragEndWidth ?? s.Width ?? 0, 1);
+        int eh = Math.Max(s.DragEndHeight ?? s.Height ?? 0, 1);
+        return new IntRect(ex, ey, ew, eh);
     }
 
     // ---- WM_NCHITTEST click-through ----

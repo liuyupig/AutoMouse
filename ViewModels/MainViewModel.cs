@@ -91,9 +91,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _recorder.Stop();
         if (Steps.Count > 0)
         {
-            State = AppState.Editing;
-            ShowOverlay();
-            Status = $"已录制 {Steps.Count} 步 · 拖拽矩形调整范围，完成后点「完成编辑」";
+            // Try the overlay editor first; on failure stay Idle and let the user edit via the table.
+            if (ShowOverlay())
+            {
+                State = AppState.Editing;
+                Status = $"已录制 {Steps.Count} 步 · 拖拽矩形调整范围，完成后点「完成编辑」";
+            }
+            else
+            {
+                State = AppState.Idle;
+                Status = $"已录制 {Steps.Count} 步 · 调整层不可用，可在表格编辑";
+            }
         }
         else
         {
@@ -102,11 +110,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ShowOverlay()
+    /// <summary>Create/show the overlay editor. Returns false (and logs) if window creation
+    /// fails — callers fall back to DataGrid-only editing per spec §11.</summary>
+    private bool ShowOverlay()
     {
-        _overlay ??= new OverlayWindow();
-        _overlay.Bind(Steps, RefreshEditedStep);
-        if (!_overlay.IsVisible) _overlay.Show();
+        try
+        {
+            _overlay ??= new OverlayWindow();
+            _overlay.Bind(Steps, RefreshEditedStep);
+            if (!_overlay.IsVisible) _overlay.Show();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.WriteLine($"AutoMouse: overlay failed: {ex}");
+            _overlay = null;
+            return false;
+        }
     }
 
     private void HideOverlay()
