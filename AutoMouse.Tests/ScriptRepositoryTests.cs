@@ -86,4 +86,33 @@ public class ScriptRepositoryTests
         Assert.DoesNotContain("Width", json);
         Assert.DoesNotContain("DragEndWidth", json);
     }
+
+    [Fact]
+    public void RoundTrip_Preserves_DelayMaxMs_And_MoveMode()
+    {
+        var script = new MacroScript();
+        script.Steps.Add(new ActionStep(ActionType.LeftClick, 10, 20, MouseButton.Left, null, null, null, 100,
+                                        delayMaxMs: 300, moveMode: MoveMode.Straight));
+        var rt = ScriptRepository.FromJson(ScriptRepository.ToJson(script));
+        Assert.Equal(300, rt.Steps[0].DelayMaxMs);
+        Assert.Equal(MoveMode.Straight, rt.Steps[0].MoveMode);
+    }
+
+    [Fact]
+    public void Legacy_Json_Without_DelayMaxMs_Or_MoveMode_Loads_As_Null()
+    {
+        // Hand-written legacy script (no DelayMaxMs/MoveMode) — must load null for both.
+        const string legacy = @"{
+          ""Name"": ""old"",
+          ""LoopCount"": 1,
+          ""SpeedMultiplier"": 1.0,
+          ""Steps"": [
+            { ""Type"": 1, ""X"": 10, ""Y"": 20, ""Button"": 0, ""DelayBeforeMs"": 100 }
+          ]
+        }";
+        var script = ScriptRepository.FromJson(legacy);
+        var s = Assert.Single(script.Steps);
+        Assert.Null(s.DelayMaxMs);
+        Assert.Null(s.MoveMode);
+    }
 }
