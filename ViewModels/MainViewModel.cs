@@ -20,7 +20,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _playCts;
     private OverlayWindow? _overlay;
 
-    public ObservableCollection<ActionStep> Steps { get; } = new();
+    /// <summary>All operations (macros) currently loaded in the manager.</summary>
+    public ObservableCollection<Operation> Operations { get; } = new();
+
+    /// <summary>The operation being edited on the Record page / played on the Play page.</summary>
+    [ObservableProperty] private Operation? _selectedOperation;
 
     [ObservableProperty] private AppState _state = AppState.Idle;
     [ObservableProperty] private int _loopCount = 1;
@@ -33,7 +37,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _recorder.StepsUpdated += OnStepsUpdated;
         _hotkeys.Triggered += OnHotkey;
-        Steps.CollectionChanged += (_, _) => RefreshCommands();
+        Operations.CollectionChanged += (_, _) => RefreshCommands();
     }
 
     public void AttachHotkeys(IntPtr hwnd)
@@ -55,11 +59,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void OnStepsUpdated(IReadOnlyList<ActionStep> steps)
     {
-        Steps.Clear();
-        foreach (var s in steps) Steps.Add(s);
+        var list = SelectedOperation?.Steps;
+        if (list is null) return;
+        list.Clear();
+        foreach (var s in steps) list.Add(s);
         Status = State == AppState.Recording
-            ? $"录制中 · 已捕获 {Steps.Count} 步"
-            : $"已录制 {Steps.Count} 步";
+            ? $"录制中 · 已捕获 {list.Count} 步"
+            : $"已录制 {list.Count} 步";
+    }
+
+    partial void OnSelectedOperationChanged(Operation? value)
+    {
+        SelectedStep = null;
+        RefreshCommands();
     }
 
     [RelayCommand(CanExecute = nameof(CanRecord))]
@@ -75,10 +87,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (State != AppState.Idle) return;
         try
         {
-            Steps.Clear();
+            var op = new Operation { Name = "录制 " + DateTime.Now.ToString("MM-dd HH:mm") };
+            Operations.Add(op);
+            SelectedOperation = op;
             _recorder.Start();
             State = AppState.Recording;
-            Status = "录制中…（移动/点击/滚动都会被记录，再按 F9 停止）";
+            Status = "录制中…（只记点击/滚动/拖拽，再按 F9 停止）";
         }
         catch (Win32Exception ex)
         {
@@ -89,35 +103,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void StopRecord()
     {
         _recorder.Stop();
-        if (Steps.Count > 0)
+        var steps = SelectedOperation?.Steps;
+        if (steps is null || steps.Count == 0)
         {
-            // Try the overlay editor first; on failure stay Idle and let the user edit via the table.
-            if (ShowOverlay())
-            {
-                State = AppState.Editing;
-                Status = $"已录制 {Steps.Count} 步 · 拖拽矩形调整范围，完成后点「完成编辑」";
-            }
-            else
-            {
-                State = AppState.Idle;
-                Status = $"已录制 {Steps.Count} 步 · 调整层不可用，可在表格编辑";
-            }
+            State = AppState.Idle;
+            Status = "未捕获任何点击/滚动";
+            return;
+        }
+        if (ShowOverlay())
+        {
+            State = AppState.Editing;
+            Status = $"已录制 {steps.Count} 步 · 拖拽矩形调整，完成后点「完成编辑」";
         }
         else
         {
             State = AppState.Idle;
-            Status = "未捕获任何点击/滚动";
+            Status = $"已录制 {steps.Count} 步 · 调整层不可用，可在表格编辑";
         }
     }
 
-    /// <summary>Create/show the overlay editor. Returns false (and logs) if window creation
-    /// fails — callers fall back to DataGrid-only editing per spec §11.</summary>
+    /// <summary>Create/show the overlay editor bound to the selected operation's steps.</summary>
     private bool ShowOverlay()
     {
+        var steps = SelectedOperation?.Steps;
+        if (steps is null) return false;
         try
         {
             _overlay ??= new OverlayWindow();
-            _overlay.Bind(Steps, RefreshEditedStep);
+            _overlay.Bind(steps, RefreshEditedStep);
             if (!_overlay.IsVisible) _overlay.Show();
             return true;
         }
@@ -137,19 +150,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
     // Nudge the DataGrid: ActionStep isn't INPC, so re-assign the edited step at index to force a row refresh.
     private void RefreshEditedStep(int index)
     {
-        if (index >= 0 && index < Steps.Count) Steps[index] = Steps[index];
+        var steps = SelectedOperation?.Steps;
+        if (steps is not null && index >= 0 && index < steps.Count) steps[index] = steps[index];
     }
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
         if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
-        if (State != AppState.Idle || Steps.Count == 0) return;
+        var steps = SelectedOperation?.Steps;
+        if (State != AppState.Idle || steps is null || steps.Count == 0) return;
 
-        var enabledSteps = Steps.Where(s => s.IsEnabled).ToList();
+        var enabledSteps = steps.Where(s => s.IsEnabled).ToList();
         if (enabledSteps.Count == 0)
         {
-            Status = "未勾选任何节点，请在播放页勾选要播放的步骤";
+            Status = "未勾选任何节点，请展开操作勾选要播放的步骤";
             return;
         }
 
@@ -168,7 +183,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var progress = new Progress<PlaybackProgress>(p =>
             {
                 CurrentStepIndex = p.StepIndex;
-                Status = $"播放中 · 第 {p.StepIndex + 1}/{p.TotalSteps} 步（循环 {p.LoopIndex + 1}）";
+                Status = $"播放「{SelectedOperation?.Name}」· 第 {p.StepIndex + 1}/{p.TotalSteps} 步（循环 {p.LoopIndex + 1}）";
             });
             await _player.PlayAsync(script, _playCts.Token, progress);
             Status = "播放完成";
@@ -183,14 +198,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             CurrentStepIndex = -1;
         }
     }
-    private bool CanPlay() => (State == AppState.Idle || State == AppState.Editing) && Steps.Count > 0;
+    private bool CanPlay() => (State == AppState.Idle || State == AppState.Editing)
+        && (SelectedOperation?.Steps.Count ?? 0) > 0;
 
     [RelayCommand(CanExecute = nameof(IsEditing))]
     private void FinishEdit()
     {
         HideOverlay();
         State = AppState.Idle;
-        Status = $"已完成编辑（{Steps.Count} 步）";
+        Status = $"已完成编辑（{SelectedOperation?.Steps.Count ?? 0} 步）";
     }
     private bool IsEditing() => State == AppState.Editing;
 
@@ -205,66 +221,76 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void Clear()
     {
-        Steps.Clear();
-        Status = "已清空";
+        var steps = SelectedOperation?.Steps;
+        if (steps is null) return;
+        steps.Clear();
+        Status = "已清空当前操作";
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void AddWait()
     {
-        Steps.Add(new ActionStep(ActionType.Wait, 0, 0, null, null, null, null, 500));
-        Status = $"已添加等待步骤（共 {Steps.Count} 步）";
+        var steps = SelectedOperation?.Steps;
+        if (steps is null) return;
+        steps.Add(new ActionStep(ActionType.Wait, 0, 0, null, null, null, null, 500));
+        Status = $"已添加等待步骤（共 {steps.Count} 步）";
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void DeleteSelected()
     {
-        if (SelectedStep is null) return;
-        Steps.Remove(SelectedStep);
-        Status = $"已删除（剩余 {Steps.Count} 步）";
+        var steps = SelectedOperation?.Steps;
+        if (SelectedStep is null || steps is null) return;
+        steps.Remove(SelectedStep);
+        Status = $"已删除（剩余 {steps.Count} 步）";
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void MoveUp()
     {
-        if (SelectedStep is null) return;
-        int i = Steps.IndexOf(SelectedStep);
+        var steps = SelectedOperation?.Steps;
+        if (SelectedStep is null || steps is null) return;
+        int i = steps.IndexOf(SelectedStep);
         if (i <= 0) return;
-        (Steps[i - 1], Steps[i]) = (Steps[i], Steps[i - 1]);
-        SelectedStep = Steps[i - 1];
+        (steps[i - 1], steps[i]) = (steps[i], steps[i - 1]);
+        SelectedStep = steps[i - 1];
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void MoveDown()
     {
-        if (SelectedStep is null) return;
-        int i = Steps.IndexOf(SelectedStep);
-        if (i < 0 || i >= Steps.Count - 1) return;
-        (Steps[i + 1], Steps[i]) = (Steps[i], Steps[i + 1]);
-        SelectedStep = Steps[i + 1];
+        var steps = SelectedOperation?.Steps;
+        if (SelectedStep is null || steps is null) return;
+        int i = steps.IndexOf(SelectedStep);
+        if (i < 0 || i >= steps.Count - 1) return;
+        (steps[i + 1], steps[i]) = (steps[i], steps[i + 1]);
+        SelectedStep = steps[i + 1];
     }
 
     [RelayCommand(CanExecute = nameof(CanSaveOrLoad))]
     private void Save()
     {
         if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
-        string defaultName = DefaultSaveFileName();
+        var op = SelectedOperation;
+        if (op is null) return;
+        string defaultName = DefaultSaveFileName(op.Steps);
         var dlg = new SaveFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json", FileName = defaultName };
         if (dlg.ShowDialog() != true) return;
+        op.Name = Path.GetFileNameWithoutExtension(dlg.FileName);
         var script = new MacroScript
         {
-            Name = Path.GetFileNameWithoutExtension(dlg.FileName),
-            Steps = Steps.ToList(),
+            Name = op.Name,
+            Steps = op.Steps.ToList(),
             LoopCount = LoopCount,
             SpeedMultiplier = SpeedMultiplier,
         };
         ScriptRepository.Save(script, dlg.FileName);
-        Status = $"已保存到 {dlg.FileName}";
+        Status = $"已保存操作「{op.Name}」到 {dlg.FileName}";
     }
 
-    private string DefaultSaveFileName()
+    private string DefaultSaveFileName(System.Collections.Generic.IReadOnlyList<ActionStep> steps)
     {
-        int actionCount = Steps.Count(s => s.Type != ActionType.Wait);
+        int actionCount = steps.Count(s => s.Type != ActionType.Wait);
         string stamp = DateTime.Now.ToString("yyyyMMdd-HHmm");
         return $"macro-{actionCount}steps-{stamp}.json";
     }
@@ -276,18 +302,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var dlg = new OpenFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json" };
         if (dlg.ShowDialog() != true) return;
         var script = ScriptRepository.Load(dlg.FileName);
-        Steps.Clear();
-        foreach (var s in script.Steps) Steps.Add(s);
+        var op = new Operation
+        {
+            Name = string.IsNullOrWhiteSpace(script.Name)
+                ? Path.GetFileNameWithoutExtension(dlg.FileName)
+                : script.Name
+        };
+        foreach (var s in script.Steps) op.Steps.Add(s);
+        Operations.Add(op);
+        SelectedOperation = op;
         LoopCount = script.LoopCount;
         SpeedMultiplier = script.SpeedMultiplier;
-        Status = $"已加载 {Steps.Count} 步";
+        Status = $"已加载操作「{op.Name}」（{op.Steps.Count} 步）";
     }
 
-    private bool IsIdle() => State == AppState.Idle;
-    private bool HasSelection() => State == AppState.Idle && SelectedStep is not null;
+    private bool IsIdle() => State == AppState.Idle && SelectedOperation is not null;
+    private bool HasSelection() => State == AppState.Idle && SelectedOperation is not null && SelectedStep is not null;
     private bool CanSaveOrLoad() => State == AppState.Idle || State == AppState.Editing;
 
-    // Refresh command availability when state/selection changes.
     partial void OnStateChanged(AppState value) => RefreshCommands();
     partial void OnSelectedStepChanged(ActionStep? value) => RefreshCommands();
     partial void OnLoopCountChanged(int value) => RefreshCommands();
