@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Windows;
 using AutoMouse.Core;
+using AutoMouse.Overlay;
 using AutoMouse.Persistence;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -17,6 +18,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly MacroPlayer _player = new();
     private readonly HotkeyService _hotkeys = new();
     private CancellationTokenSource? _playCts;
+    private OverlayWindow? _overlay;
 
     public ObservableCollection<ActionStep> Steps { get; } = new();
 
@@ -66,7 +68,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (State == AppState.Recording) StopRecord();
         else StartRecord();
     }
-    private bool CanRecord() => State != AppState.Playing;
+    private bool CanRecord() => State == AppState.Idle;
 
     private void StartRecord()
     {
@@ -87,13 +89,41 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void StopRecord()
     {
         _recorder.Stop();
-        State = AppState.Idle;
-        Status = $"已录制 {Steps.Count} 步";
+        if (Steps.Count > 0)
+        {
+            State = AppState.Editing;
+            ShowOverlay();
+            Status = $"已录制 {Steps.Count} 步 · 拖拽矩形调整范围，完成后点「完成编辑」";
+        }
+        else
+        {
+            State = AppState.Idle;
+            Status = "未捕获任何点击/滚动";
+        }
+    }
+
+    private void ShowOverlay()
+    {
+        _overlay ??= new OverlayWindow();
+        _overlay.Bind(Steps, RefreshEditedStep);
+        if (!_overlay.IsVisible) _overlay.Show();
+    }
+
+    private void HideOverlay()
+    {
+        if (_overlay is { IsVisible: true }) _overlay.Hide();
+    }
+
+    // Nudge the DataGrid: ActionStep isn't INPC, so re-assign the edited step at index to force a row refresh.
+    private void RefreshEditedStep(int index)
+    {
+        if (index >= 0 && index < Steps.Count) Steps[index] = Steps[index];
     }
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
+        if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
         if (State != AppState.Idle || Steps.Count == 0) return;
         State = AppState.Playing;
         _playCts = new CancellationTokenSource();
@@ -125,7 +155,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
             CurrentStepIndex = -1;
         }
     }
-    private bool CanPlay() => State == AppState.Idle && Steps.Count > 0;
+    private bool CanPlay() => (State == AppState.Idle || State == AppState.Editing) && Steps.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(IsEditing))]
+    private void FinishEdit()
+    {
+        HideOverlay();
+        State = AppState.Idle;
+        Status = $"已完成编辑（{Steps.Count} 步）";
+    }
+    private bool IsEditing() => State == AppState.Editing;
 
     [RelayCommand]
     private void EmergencyStop()
@@ -177,9 +216,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SelectedStep = Steps[i + 1];
     }
 
-    [RelayCommand(CanExecute = nameof(IsIdle))]
+    [RelayCommand(CanExecute = nameof(CanSaveOrLoad))]
     private void Save()
     {
+        if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
         var dlg = new SaveFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json", FileName = "macro.json" };
         if (dlg.ShowDialog() != true) return;
         var script = new MacroScript
@@ -193,9 +233,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Status = $"已保存到 {dlg.FileName}";
     }
 
-    [RelayCommand(CanExecute = nameof(IsIdle))]
+    [RelayCommand(CanExecute = nameof(CanSaveOrLoad))]
     private void Load()
     {
+        if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
         var dlg = new OpenFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json" };
         if (dlg.ShowDialog() != true) return;
         var script = ScriptRepository.Load(dlg.FileName);
@@ -208,6 +249,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private bool IsIdle() => State == AppState.Idle;
     private bool HasSelection() => State == AppState.Idle && SelectedStep is not null;
+    private bool CanSaveOrLoad() => State == AppState.Idle || State == AppState.Editing;
 
     // Refresh command availability when state/selection changes.
     partial void OnStateChanged(AppState value) => RefreshCommands();
@@ -224,6 +266,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SaveCommand.NotifyCanExecuteChanged();
         LoadCommand.NotifyCanExecuteChanged();
         AddWaitCommand.NotifyCanExecuteChanged();
+        FinishEditCommand.NotifyCanExecuteChanged();
     }
 
     public void Dispose()

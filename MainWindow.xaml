@@ -21,6 +21,8 @@
                 <Button Content="▶ 播放 (F10)" Command="{Binding PlayCommand}"/>
                 <Button Content="■ 紧急停止 (F12)" Command="{Binding EmergencyStopCommand}"/>
                 <Separator/>
+                <Button Content="✓ 完成编辑" Command="{Binding FinishEditCommand}"/>
+                <Separator/>
                 <Button Content="清空" Command="{Binding ClearCommand}"/>
                 <Button Content="加等待" Command="{Binding AddWaitCommand}"/>
                 <Button Content="删除选中" Command="{Binding DeleteSelectedCommand}"/>
