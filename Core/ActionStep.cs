@@ -25,6 +25,10 @@ public sealed record ActionStep
     // How the cursor moves TO this step. Null ⇒ Human (jittered). New in UX optimizations.
     public MoveMode? MoveMode { get; set; }
 
+    // Runtime-only: whether this step is checked for playback on the Play page. Not persisted.
+    [JsonIgnore]
+    public bool IsEnabled { get; set; } = true;
+
     [JsonIgnore]
     public string Detail => Type switch
     {

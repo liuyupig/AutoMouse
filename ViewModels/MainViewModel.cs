@@ -145,12 +145,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (State == AppState.Editing) { HideOverlay(); State = AppState.Idle; }
         if (State != AppState.Idle || Steps.Count == 0) return;
+
+        var enabledSteps = Steps.Where(s => s.IsEnabled).ToList();
+        if (enabledSteps.Count == 0)
+        {
+            Status = "未勾选任何节点，请在播放页勾选要播放的步骤";
+            return;
+        }
+
         State = AppState.Playing;
         _playCts = new CancellationTokenSource();
 
         var script = new MacroScript
         {
-            Steps = Steps.ToList(),
+            Steps = enabledSteps,
             LoopCount = LoopCount,
             SpeedMultiplier = SpeedMultiplier,
         };
