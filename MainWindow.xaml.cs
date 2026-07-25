@@ -1,10 +1,11 @@
 using System.Windows;
 using System.Windows.Interop;
 using AutoMouse.ViewModels;
+using Wpf.Ui.Controls;
 
 namespace AutoMouse;
 
-public partial class MainWindow : Window
+public partial class MainWindow : FluentWindow
 {
     private readonly MainViewModel _vm = new();
 

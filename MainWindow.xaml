@@ -1,11 +1,18 @@
-<Window x:Class="AutoMouse.MainWindow"
+<ui:FluentWindow x:Class="AutoMouse.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:core="clr-namespace:AutoMouse.Core"
-        Title="AutoMouse — 鼠标自动化" Height="560" Width="900"
-        WindowStartupLocation="CenterScreen">
-    <Window.Resources>
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        Title="AutoMouse — 鼠标自动化" Height="600" Width="960"
+        ExtendsContentIntoTitleBar="True"
+        WindowBackdropType="Mica"
+        WindowCornerPreference="Round"
+        WindowStartupLocation="CenterScreen"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="Auto"
+        FontFamily="Segoe UI Variable Text">
+    <ui:FluentWindow.Resources>
         <x:Array x:Key="SpeedOptions" Type="sys:Double">
             <sys:Double>0.5</sys:Double>
             <sys:Double>1</sys:Double>
@@ -17,81 +24,118 @@
                 <x:Type TypeName="core:MoveMode"/>
             </ObjectDataProvider.MethodParameters>
         </ObjectDataProvider>
-    </Window.Resources>
+        <Style x:Key="ToolbarButton" TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Padding" Value="14,7"/>
+        </Style>
+    </ui:FluentWindow.Resources>
 
     <DockPanel>
-        <!-- Status bar (shared across both pages) -->
-        <StatusBar DockPanel.Dock="Bottom">
-            <TextBlock Text="{Binding Status}"/>
-        </StatusBar>
+        <!-- Modern title bar (draggable + caption buttons) -->
+        <ui:TitleBar Title="AutoMouse — 鼠标自动化" DockPanel.Dock="Top">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
-        <TabControl TabStripPlacement="Top">
+        <!-- Status bar (shared) -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ControlFillColorDefaultBrush}"
+                Padding="14,6">
+            <TextBlock Text="{Binding Status}" Opacity="0.8"/>
+        </Border>
+
+        <TabControl Margin="0" Padding="0" Background="Transparent">
             <!-- 录制页 -->
-            <TabItem Header="● 录制">
-                <DockPanel>
-                    <ToolBarTray DockPanel.Dock="Top">
-                        <ToolBar>
-                            <Button Content="● 录制 (F9)" Command="{Binding ToggleRecordCommand}" FontWeight="Bold"/>
-                            <Button Content="✓ 完成编辑" Command="{Binding FinishEditCommand}"/>
-                            <Separator/>
-                            <Button Content="清空" Command="{Binding ClearCommand}"/>
-                            <Button Content="加等待" Command="{Binding AddWaitCommand}"/>
-                            <Button Content="删除选中" Command="{Binding DeleteSelectedCommand}"/>
-                            <Button Content="↑ 上移" Command="{Binding MoveUpCommand}"/>
-                            <Button Content="↓ 下移" Command="{Binding MoveDownCommand}"/>
-                            <Separator/>
-                            <Button Content="保存…" Command="{Binding SaveCommand}"/>
-                            <Button Content="加载…" Command="{Binding LoadCommand}"/>
-                        </ToolBar>
-                    </ToolBarTray>
+            <TabItem Header="● 录制" FontSize="13" Padding="16,7">
+                <DockPanel Margin="16,12,16,16">
+                    <!-- Toolbar as horizontal stack of Fluent buttons -->
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Primary"
+                                   Content="● 录制 (F9)" Command="{Binding ToggleRecordCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Success"
+                                   Content="✓ 完成编辑" Command="{Binding FinishEditCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="清空" Command="{Binding ClearCommand}" Margin="20,0,0,0"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="加等待" Command="{Binding AddWaitCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="删除选中" Command="{Binding DeleteSelectedCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="↑ 上移" Command="{Binding MoveUpCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="↓ 下移" Command="{Binding MoveDownCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="保存…" Command="{Binding SaveCommand}" Margin="20,0,0,0"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                   Content="加载…" Command="{Binding LoadCommand}"/>
+                    </StackPanel>
 
                     <!-- Step list (editable only on this page) -->
-                    <DataGrid Name="StepsGrid"
-                              ItemsSource="{Binding Steps}"
-                              SelectedItem="{Binding SelectedStep}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              HeadersVisibility="Column"
-                              GridLinesVisibility="Horizontal">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="类型" Binding="{Binding Type}" IsReadOnly="True" Width="110"/>
-                            <DataGridTextColumn Header="X" Binding="{Binding X, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
-                            <DataGridTextColumn Header="Y" Binding="{Binding Y, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
-                            <DataGridTextColumn Header="宽" Binding="{Binding Width, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
-                            <DataGridTextColumn Header="高" Binding="{Binding Height, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
-                            <DataGridTextColumn Header="终宽" Binding="{Binding DragEndWidth, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
-                            <DataGridTextColumn Header="终高" Binding="{Binding DragEndHeight, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
-                            <DataGridTextColumn Header="延迟(ms)" Binding="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
-                            <DataGridTextColumn Header="延迟最大" Binding="{Binding DelayMaxMs, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="80"/>
-                            <DataGridComboBoxColumn Header="移动" Width="80"
-                                                    ItemsSource="{Binding Source={StaticResource MoveModes}}"
-                                                    SelectedItemBinding="{Binding MoveMode, UpdateSourceTrigger=PropertyChanged}"/>
-                            <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*" IsReadOnly="True"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                    <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="0" ClipToBounds="True">
+                        <DataGrid Name="StepsGrid"
+                                  ItemsSource="{Binding Steps}"
+                                  SelectedItem="{Binding SelectedStep}"
+                                  AutoGenerateColumns="False"
+                                  CanUserAddRows="False"
+                                  HeadersVisibility="Column"
+                                  GridLinesVisibility="Horizontal"
+                                  BorderThickness="0"
+                                  RowBackground="Transparent"
+                                  AlternatingRowBackground="Transparent"
+                                  Background="Transparent">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="类型" Binding="{Binding Type}" IsReadOnly="True" Width="110"/>
+                                <DataGridTextColumn Header="X" Binding="{Binding X, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTextColumn Header="Y" Binding="{Binding Y, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridTextColumn Header="宽" Binding="{Binding Width, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
+                                <DataGridTextColumn Header="高" Binding="{Binding Height, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="50"/>
+                                <DataGridTextColumn Header="终宽" Binding="{Binding DragEndWidth, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
+                                <DataGridTextColumn Header="终高" Binding="{Binding DragEndHeight, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="55"/>
+                                <DataGridTextColumn Header="延迟(ms)" Binding="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}" Width="80"/>
+                                <DataGridTextColumn Header="延迟最大" Binding="{Binding DelayMaxMs, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Width="80"/>
+                                <DataGridComboBoxColumn Header="移动" Width="80"
+                                                        ItemsSource="{Binding Source={StaticResource MoveModes}}"
+                                                        SelectedItemBinding="{Binding MoveMode, UpdateSourceTrigger=PropertyChanged}"/>
+                                <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
                 </DockPanel>
             </TabItem>
 
             <!-- 播放页 -->
-            <TabItem Header="▶ 播放">
+            <TabItem Header="▶ 播放" FontSize="13" Padding="16,7">
                 <StackPanel Margin="24,20" Orientation="Vertical">
-                    <TextBlock Text="播放控制" FontSize="16" FontWeight="Bold" Margin="0,0,0,12"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                        <Button Content="▶ 播放 (F10)" Command="{Binding PlayCommand}" FontWeight="Bold" Padding="14,6"/>
-                        <Button Content="■ 紧急停止 (F12)" Command="{Binding EmergencyStopCommand}" Padding="14,6" Margin="8,0,0,0"/>
+                    <TextBlock Text="播放控制" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,16"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                        <ui:Button Appearance="Primary" Content="▶ 播放 (F10)"
+                                   Command="{Binding PlayCommand}" Padding="18,9" FontWeight="SemiBold"/>
+                        <ui:Button Appearance="Danger" Content="■ 紧急停止 (F12)"
+                                   Command="{Binding EmergencyStopCommand}" Padding="18,9" Margin="10,0,0,0"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                        <TextBlock Text="循环次数:" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox Width="60" Text="{Binding LoopCount, UpdateSourceTrigger=PropertyChanged}"
-                                 VerticalContentAlignment="Center"/>
-                        <TextBlock Text="倍速:" VerticalAlignment="Center" Margin="16,0,6,0"/>
-                        <ComboBox Width="70" ItemsSource="{StaticResource SpeedOptions}"
-                                  SelectedItem="{Binding SpeedMultiplier}"/>
-                    </StackPanel>
+
+                    <ui:Card Margin="0,0,0,20" Padding="20,16" MaxWidth="420" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Vertical">
+                            <TextBlock Text="播放参数" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <TextBlock Text="循环次数:" VerticalAlignment="Center" Width="74"/>
+                                <ui:TextBox Width="90" Text="{Binding LoopCount, UpdateSourceTrigger=PropertyChanged}"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="倍速:" VerticalAlignment="Center" Width="74"/>
+                                <ComboBox Width="100" ItemsSource="{StaticResource SpeedOptions}"
+                                          SelectedItem="{Binding SpeedMultiplier}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </ui:Card>
+
                     <TextBlock Text="切换到「录制」页可编辑步骤；播放进度见底部状态栏。"
-                               Foreground="Gray" TextWrapping="Wrap"/>
+                               Opacity="0.6" TextWrapping="Wrap" MaxWidth="420"/>
                 </StackPanel>
             </TabItem>
         </TabControl>
     </DockPanel>
-</Window>
+</ui:FluentWindow>
