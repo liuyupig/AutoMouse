@@ -49,4 +49,25 @@ public class CoreModelsTests
         Assert.NotEqual(a, b);          // null != 24
         Assert.Equal(24, b.Width);
     }
+
+    [Fact]
+    public void DelayMaxMs_And_MoveMode_Default_Null()
+    {
+        var a = new ActionStep(ActionType.LeftClick, 1, 2, MouseButton.Left, null, null, null, 0);
+        Assert.Null(a.DelayMaxMs);
+        Assert.Null(a.MoveMode);
+    }
+
+    [Fact]
+    public void New_Fields_Participate_In_Record_Equality()
+    {
+        var b = new ActionStep(ActionType.LeftClick, 1, 2, MouseButton.Left, null, null, null, 0,
+                              delayMaxMs: 300, moveMode: MoveMode.Straight);
+        Assert.Equal(b, b with { });
+        Assert.Equal(300, b.DelayMaxMs);
+        Assert.Equal(MoveMode.Straight, b.MoveMode);
+
+        var plain = new ActionStep(ActionType.LeftClick, 1, 2, MouseButton.Left, null, null, null, 0);
+        Assert.NotEqual(plain, b); // null != 设置值
+    }
 }

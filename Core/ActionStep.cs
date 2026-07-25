@@ -20,6 +20,11 @@ public sealed record ActionStep
     public int? DragEndWidth { get; set; }   // drag end-rect size
     public int? DragEndHeight { get; set; }
 
+    // Per-step randomized delay upper bound (ms). Null ⇒ fixed delay (= DelayBeforeMs). New in UX optimizations.
+    public int? DelayMaxMs { get; set; }
+    // How the cursor moves TO this step. Null ⇒ Human (jittered). New in UX optimizations.
+    public MoveMode? MoveMode { get; set; }
+
     [JsonIgnore]
     public string Detail => Type switch
     {
@@ -35,7 +40,8 @@ public sealed record ActionStep
     public ActionStep(ActionType type, int x, int y, MouseButton? button,
                       int? scrollDelta, int? dragEndX, int? dragEndY, int delayBeforeMs,
                       int? width = null, int? height = null,
-                      int? dragEndWidth = null, int? dragEndHeight = null)
+                      int? dragEndWidth = null, int? dragEndHeight = null,
+                      int? delayMaxMs = null, MoveMode? moveMode = null)
     {
         Type = type;
         X = x; Y = y;
@@ -45,5 +51,7 @@ public sealed record ActionStep
         DelayBeforeMs = delayBeforeMs;
         Width = width; Height = height;
         DragEndWidth = dragEndWidth; DragEndHeight = dragEndHeight;
+        DelayMaxMs = delayMaxMs;
+        MoveMode = moveMode;
     }
 }
