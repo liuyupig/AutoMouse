@@ -101,6 +101,18 @@ public class EventAggregatorTests
     }
 
     [Fact]
+    public void Two_Clicks_Apart_Beyond_Threshold_But_Within_Time_Do_Not_Merge()
+    {
+        var steps = Aggregate(
+            new RawEvent(RawEventType.LeftDown, 10, 10, 0, 0),
+            new RawEvent(RawEventType.LeftUp, 10, 10, 0, 10),
+            new RawEvent(RawEventType.LeftDown, 25, 10, 0, 100),   // 15px > DoubleClickMovePx(5)
+            new RawEvent(RawEventType.LeftUp, 25, 10, 0, 110));
+        Assert.Equal(2, steps.Count);
+        Assert.All(steps, s => Assert.Equal(ActionType.LeftClick, s.Type));
+    }
+
+    [Fact]
     public void Up_Without_Down_Is_Ignored() =>
         Assert.Empty(Aggregate(new RawEvent(RawEventType.LeftUp, 10, 10, 0, 0)));
 

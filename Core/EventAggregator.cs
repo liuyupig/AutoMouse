@@ -88,7 +88,7 @@ public static class EventAggregator
             if (cur.Type == ActionType.LeftClick && i + 1 < steps.Count && steps[i + 1].Type == ActionType.LeftClick)
             {
                 var next = steps[i + 1];
-                bool closePos = Distance(cur.X, cur.Y, next.X, next.Y) <= RecordingThresholds.DoubleClickMovePx + S;
+                bool closePos = Distance(cur.X, cur.Y, next.X, next.Y) <= RecordingThresholds.DoubleClickMovePx;
                 bool closeTime = (next.AbsTimeMs - cur.AbsTimeMs) <= RecordingThresholds.DoubleClickTimeMs;
                 if (closePos && closeTime)
                 {
