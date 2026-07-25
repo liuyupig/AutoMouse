@@ -274,5 +274,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _playCts?.Cancel();
         _recorder.Dispose();
         _hotkeys.Dispose();
+        if (_overlay is not null)
+        {
+            _overlay.Close();
+            _overlay = null;
+        }
     }
 }
