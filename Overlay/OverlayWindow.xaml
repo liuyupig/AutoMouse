@@ -1,0 +1,9 @@
+<!-- Overlay/OverlayWindow.xaml -->
+<Window x:Class="AutoMouse.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AutoMouse Overlay" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False" WindowStartupLocation="Manual">
+    <Canvas x:Name="Surface" Background="Transparent" />
+</Window>
