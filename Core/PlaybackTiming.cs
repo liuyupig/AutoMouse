@@ -22,7 +22,10 @@ public static class PlaybackTiming
         for (int i = 0; i < segments; i++)
         {
             double t = (i + 0.5) / segments;                 // 0..1
-            double w = 0.5 * (1.0 - Math.Cos(2.0 * Math.PI * t)); // ease-in/out, 0..1, peaks at middle
+            // 1+cos(2πt): weight peaks at the ends (t→0/1) and dips in the middle (t=0.5),
+            // so each segment's delay is large at the ends and small in the middle —
+            // i.e. slow-fast-slow (smooth accelerate → cruise → decelerate) per spec §6 ease-in/out.
+            double w = 0.5 * (1.0 + Math.Cos(2.0 * Math.PI * t));
             weights[i] = w;
             sum += w;
         }

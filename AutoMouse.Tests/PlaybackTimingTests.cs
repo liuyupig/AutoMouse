@@ -48,11 +48,12 @@ public class PlaybackTimingTests
     }
 
     [Fact]
-    public void Distribute_Eases_Middle_Segments_Larger_Than_Ends()
+    public void Distribute_Eases_Ends_Larger_Than_Middle()
     {
+        // Slow-fast-slow: end segments get more dwell than middle segments.
         var d = PlaybackTiming.Distribute(400, 4);
-        Assert.True(d[1] > d[0]);
-        Assert.True(d[2] > d[3]);
+        Assert.True(d[0] > d[1]);
+        Assert.True(d[3] > d[2]);
     }
 
     [Fact]
