@@ -38,4 +38,52 @@ public class ScriptRepositoryTests
         Assert.DoesNotContain("ScrollDelta", json);
         Assert.DoesNotContain("DragEndX", json);
     }
+
+    [Fact]
+    public void RoundTrip_Preserves_Rectangle_Fields()
+    {
+        var script = new MacroScript();
+        script.Steps.Add(new ActionStep(ActionType.LeftClick, 100, 200, MouseButton.Left, null, null, null, 0,
+                                        width: 30, height: 40));
+        script.Steps.Add(new ActionStep(ActionType.Drag, 1, 2, MouseButton.Left, null, 80, 90, 0,
+                                        width: 10, height: 10, dragEndWidth: 20, dragEndHeight: 25));
+
+        var rt = ScriptRepository.FromJson(ScriptRepository.ToJson(script));
+
+        Assert.Equal(30, rt.Steps[0].Width);
+        Assert.Equal(40, rt.Steps[0].Height);
+        Assert.Equal(20, rt.Steps[1].DragEndWidth);
+        Assert.Equal(25, rt.Steps[1].DragEndHeight);
+    }
+
+    [Fact]
+    public void Legacy_Json_Without_Rect_Fields_Loads_As_Null_Point_Targets()
+    {
+        // Hand-written legacy script (no Width/Height) — must load without throwing, fields null.
+        // Enums serialize numerically (ActionType.LeftClick=1, MouseButton.Left=0), matching real
+        // legacy files produced by this codebase.
+        const string legacy = @"{
+          ""Name"": ""old"",
+          ""LoopCount"": 1,
+          ""SpeedMultiplier"": 1.0,
+          ""Steps"": [
+            { ""Type"": 1, ""X"": 5, ""Y"": 6, ""Button"": 0, ""DelayBeforeMs"": 0 }
+          ]
+        }";
+        var script = ScriptRepository.FromJson(legacy);
+        var s = Assert.Single(script.Steps);
+        Assert.Null(s.Width);
+        Assert.Null(s.Height);
+        Assert.Equal(5, s.X);
+    }
+
+    [Fact]
+    public void Json_Omits_Null_Rect_Fields()
+    {
+        var script = new MacroScript();
+        script.Steps.Add(new ActionStep(ActionType.LeftClick, 1, 2, MouseButton.Left, null, null, null, 10));
+        string json = ScriptRepository.ToJson(script);
+        Assert.DoesNotContain("Width", json);
+        Assert.DoesNotContain("DragEndWidth", json);
+    }
 }
