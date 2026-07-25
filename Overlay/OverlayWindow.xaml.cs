@@ -24,6 +24,7 @@ public partial class OverlayWindow : Window
     private Action<int>? _stepMutated;  // index of the step that was edited
     private int _dragStepIndex = -1;
     private double _scaleX = 1.0, _scaleY = 1.0;   // DIP-per-physical-pixel
+    private int _originX = 0, _originY = 0;  // virtual-screen top-left in physical px (may be negative)
 
     public OverlayWindow()
     {
@@ -56,6 +57,8 @@ public partial class OverlayWindow : Window
         var src = PresentationSource.FromVisual(this);
         _scaleX = src?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
         _scaleY = src?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
+        _originX = (int)Math.Round(Left * _scaleX);
+        _originY = (int)Math.Round(Top * _scaleY);
 
         // Click-through via WM_NCHITTEST.
         var helper = new WindowInteropHelper(this);
@@ -92,8 +95,8 @@ public partial class OverlayWindow : Window
                 Fill = RectFill, Stroke = RectStroke, StrokeThickness = 1.5,
                 Tag = (s, HitRegion.Body),
             };
-            Canvas.SetLeft(body, DipX(rect.X));
-            Canvas.SetTop(body, DipY(rect.Y));
+            Canvas.SetLeft(body, DipX(rect.X - _originX));
+            Canvas.SetTop(body, DipY(rect.Y - _originY));
             Surface.Children.Add(body);
             // corner handles
             AddHandle(rect.X, rect.Y, (s, HitRegion.CornerTL));
@@ -107,8 +110,8 @@ public partial class OverlayWindow : Window
         {
             var line = new Line
             {
-                X1 = DipX((int)centers[i - 1].X), Y1 = DipY((int)centers[i - 1].Y),
-                X2 = DipX((int)centers[i].X), Y2 = DipY((int)centers[i].Y),
+                X1 = DipX((int)centers[i - 1].X - _originX), Y1 = DipY((int)centers[i - 1].Y - _originY),
+                X2 = DipX((int)centers[i].X - _originX), Y2 = DipY((int)centers[i].Y - _originY),
                 Stroke = LineStroke, StrokeThickness = 1.5,
             };
             Surface.Children.Insert(0, line); // lines under rects
@@ -122,15 +125,14 @@ public partial class OverlayWindow : Window
         {
             Width = s, Height = s, Fill = HandleFill, Stroke = RectStroke, StrokeThickness = 1, Tag = tag,
         };
-        Canvas.SetLeft(h, DipX(px) - s / 2);
-        Canvas.SetTop(h, DipY(py) - s / 2);
+        Canvas.SetLeft(h, DipX(px - _originX) - s / 2);
+        Canvas.SetTop(h, DipY(py - _originY) - s / 2);
         Surface.Children.Add(h);
     }
 
     private static IntRect RectOf(ActionStep s)
     {
         int w = s.Width ?? 0, h = s.Height ?? 0;
-        int ew = s.DragEndWidth ?? 0, eh = s.DragEndHeight ?? 0;
         // For drag we draw the start rect; the connector line (already drawn) shows the end.
         return new IntRect(s.X, s.Y, Math.Max(w, 1), Math.Max(h, 1));
     }
@@ -142,11 +144,9 @@ public partial class OverlayWindow : Window
         const int HTTRANSPARENT = -1;
         const int HTCLIENT = 1;
         if (msg != WM_NCHITTEST) return IntPtr.Zero;
-        int px = PxX((short)(lParam.ToInt32() & 0xFFFF));
-        int py = PxY((short)((lParam.ToInt32() >> 16) & 0xFFFF));
-        // lParam is screen coords; convert to window-local by subtracting window origin.
-        px -= (int)Math.Round((Left) * _scaleX);
-        py -= (int)Math.Round((Top) * _scaleY);
+        // lParam low/high word = absolute screen coords in physical pixels.
+        int px = (short)(lParam.ToInt32() & 0xFFFF);
+        int py = (short)((lParam.ToInt32() >> 16) & 0xFFFF);
         if (_steps is not null)
         {
             foreach (var s in _steps)
@@ -172,7 +172,8 @@ public partial class OverlayWindow : Window
     {
         if (_steps is null) return;
         var dip = e.GetPosition(Surface);
-        int px = PxX(dip.X), py = PxY(dip.Y);
+        int px = PxX(dip.X) + _originX;
+        int py = PxY(dip.Y) + _originY;
         for (int i = 0; i < _steps.Count; i++)
         {
             var region = OverlayHitTest.HitTest(RectOf(_steps[i]), new IntPoint(px, py), HandleSize);
