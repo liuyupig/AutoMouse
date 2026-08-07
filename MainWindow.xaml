@@ -4,6 +4,7 @@
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:core="clr-namespace:AutoMouse.Core"
         xmlns:vm="clr-namespace:AutoMouse.ViewModels"
+        xmlns:converters="clr-namespace:AutoMouse.Converters"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         Title="AutoMouse — 鼠标自动化" Height="600" Width="980"
         ExtendsContentIntoTitleBar="True"
@@ -14,6 +15,7 @@
         TextOptions.TextRenderingMode="Auto"
         FontFamily="Segoe UI Variable Text">
     <ui:FluentWindow.Resources>
+        <converters:ReferenceEqualsConverter x:Key="RefEqConverter"/>
         <x:Array x:Key="SpeedOptions" Type="sys:Double">
             <sys:Double>0.5</sys:Double>
             <sys:Double>1</sys:Double>
@@ -29,95 +31,195 @@
             <Setter Property="Margin" Value="0,0,8,0"/>
             <Setter Property="Padding" Value="14,7"/>
         </Style>
+        <Style x:Key="RecordToggleButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}">
+            <Setter Property="Appearance" Value="Primary"/>
+            <Setter Property="Content" Value="● 录制 (F9)"/>
+            <Setter Property="Command" Value="{Binding ToggleRecordCommand}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Recording}">
+                    <Setter Property="Content" Value="⏸ 暂停 (F9)"/>
+                    <Setter Property="Command" Value="{Binding TogglePauseCommand}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Paused}">
+                    <Setter Property="Content" Value="▶ 继续 (F9)"/>
+                    <Setter Property="Command" Value="{Binding TogglePauseCommand}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
             <Setter Property="Opacity" Value="0.7"/>
         </Style>
 
-        <!-- A single step node inside an operation (timeline dot + expandable parameter card) -->
-        <DataTemplate x:Key="StepNodeTemplate" DataType="{x:Type core:ActionStep}">
-            <Grid Margin="0,0,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid Grid.Column="0">
-                    <Rectangle Width="2" HorizontalAlignment="Center"
-                               Fill="{DynamicResource ControlStrokeColorDefaultBrush}"/>
-                    <Ellipse Width="12" Height="12"
-                             Fill="{DynamicResource SystemAccentColorLight1Brush}"
-                             Stroke="{DynamicResource ApplicationBackgroundBrush}"
-                             StrokeThickness="2"
-                             HorizontalAlignment="Center" VerticalAlignment="Top"
-                             Margin="0,16,0,0"/>
-                </Grid>
-                <ui:Card Grid.Column="1" Margin="0,4,10,10" Padding="0">
-                    <Expander Padding="14,8">
-                        <Expander.Header>
-                            <StackPanel Orientation="Horizontal">
-                                <CheckBox IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock Text="{Binding Type}" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="80"/>
-                                <TextBlock VerticalAlignment="Center" Opacity="0.7" Margin="4,0,0,0">
-                                    <TextBlock.Text>
-                                        <MultiBinding StringFormat="({0}, {1})">
-                                            <Binding Path="X"/>
-                                            <Binding Path="Y"/>
-                                        </MultiBinding>
-                                    </TextBlock.Text>
-                                </TextBlock>
-                            </StackPanel>
-                        </Expander.Header>
-                        <StackPanel Margin="6,8,6,4">
-                            <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="X:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Y:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                            </UniformGrid>
-                            <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="宽:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding Width, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="高:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding Height, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                            </UniformGrid>
-                            <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="终宽:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding DragEndWidth, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="终高:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding DragEndHeight, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                            </UniformGrid>
-                            <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="延迟:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="最大:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                    <ui:TextBox Width="72" Text="{Binding DelayMaxMs, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                            </UniformGrid>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="运动:" Style="{StaticResource FieldLabel}" Width="34"/>
-                                <ComboBox Width="108" ItemsSource="{Binding Source={StaticResource MoveModes}}"
-                                          SelectedItem="{Binding MoveMode, UpdateSourceTrigger=PropertyChanged}"/>
-                            </StackPanel>
+        <!-- 垂直时间线单元：左轨道(竖线+圆点) + 右文字。点击选中(StepRow_Click)。 -->
+        <DataTemplate x:Key="FlatStepRowTemplate" DataType="{x:Type core:ActionStep}">
+            <Border CornerRadius="4" Padding="10,6" Margin="0,0,0,2"
+                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                    MouseLeftButtonUp="StepRow_Click" Cursor="Hand">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+                        <Setter Property="BorderThickness" Value="1"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorLight1Brush}"/>
+                            </Trigger>
+                            <!-- 选中：行背景 + 边框持续高亮 -->
+                            <DataTrigger Value="True">
+                                <DataTrigger.Binding>
+                                    <MultiBinding Converter="{StaticResource RefEqConverter}">
+                                        <Binding/>
+                                        <Binding Path="DataContext.SelectedStep" RelativeSource="{RelativeSource AncestorType=ui:FluentWindow}"/>
+                                    </MultiBinding>
+                                </DataTrigger.Binding>
+                                <Setter Property="Background" Value="#1F2F7DF6"/>
+                                <Setter Property="BorderBrush" Value="#2F7DF6"/>
+                            </DataTrigger>
+                            <!-- 禁用：整行半透明，表示该节点不参与播放 -->
+                            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="28"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 轨道：竖线(进入式,首项隐藏) + 圆点 -->
+                    <Grid Grid.Column="0">
+                        <Rectangle Width="2" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                   Fill="{DynamicResource ControlElevationBorderBrush}">
+                            <Rectangle.Style>
+                                <Style TargetType="Rectangle">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding (ItemsControl.AlternationIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Rectangle.Style>
+                        </Rectangle>
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Width="18" Height="18">
+                            <!-- 选中圆环（默认隐藏，step==SelectedStep 时显示） -->
+                            <Ellipse Width="18" Height="18" Stroke="#2F7DF6" StrokeThickness="2" Fill="Transparent">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Value="True">
+                                                <DataTrigger.Binding>
+                                                    <MultiBinding Converter="{StaticResource RefEqConverter}">
+                                                        <Binding/>
+                                                        <Binding Path="DataContext.SelectedStep" RelativeSource="{RelativeSource AncestorType=ui:FluentWindow}"/>
+                                                    </MultiBinding>
+                                                </DataTrigger.Binding>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <!-- 圆点本体（禁用时变灰） -->
+                            <Ellipse Width="10" Height="10">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource SystemAccentColorLight1Brush}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
+                                                <Setter Property="Fill" Value="#9AA0A6"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                        </Grid>
+                    </Grid>
+
+                    <!-- 文字：类型 + (X,Y) + 详情；右侧行内操作 ↑/↓/✕（作用于该节点，镜像录制页） -->
+                    <DockPanel Grid.Column="1" LastChildFill="True">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="↑" Padding="8,2" Margin="4,0,0,0"
+                                       Command="{Binding DataContext.MoveUpStepCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                       CommandParameter="{Binding}"/>
+                            <ui:Button Content="↓" Padding="8,2" Margin="4,0,0,0"
+                                       Command="{Binding DataContext.MoveDownStepCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                       CommandParameter="{Binding}"/>
+                            <ui:Button Content="✕" Padding="8,2" Margin="4,0,0,0" Appearance="Danger"
+                                       Command="{Binding DataContext.DeleteStepCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                       CommandParameter="{Binding}"/>
                         </StackPanel>
-                    </Expander>
-                </ui:Card>
-            </Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,8,0">
+                            <TextBlock Text="{Binding Type}" FontWeight="SemiBold" MinWidth="84" VerticalAlignment="Center"/>
+                            <TextBlock VerticalAlignment="Center" Opacity="0.65" Margin="6,0,0,0">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="({0}, {1})">
+                                        <Binding Path="X"/>
+                                        <Binding Path="Y"/>
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Detail}" Opacity="0.65" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Right-pane parameter editor for the selected step. -->
+        <DataTemplate x:Key="StepPropsTemplate" DataType="{x:Type core:ActionStep}">
+            <StackPanel>
+                <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="X:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding X, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Y:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding Y, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="宽:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding Width, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="高:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding Height, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="终宽:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding DragEndWidth, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="终高:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding DragEndHeight, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="延迟:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="最大:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <ui:TextBox Width="72" Text="{Binding DelayMaxMs, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                </UniformGrid>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="运动:" Style="{StaticResource FieldLabel}" Width="34"/>
+                    <ComboBox Width="108" ItemsSource="{Binding Source={StaticResource MoveModes}}"
+                              SelectedItem="{Binding MoveMode, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <CheckBox Content="启用播放(勾选后才参与循环)" IsChecked="{Binding IsEnabled}"/>
+            </StackPanel>
         </DataTemplate>
     </ui:FluentWindow.Resources>
 
@@ -130,33 +232,27 @@
             <TextBlock Text="{Binding Status}" Opacity="0.8"/>
         </Border>
 
-        <TabControl Margin="0" Padding="0" Background="Transparent">
+        <TabControl Margin="0" Padding="0" Background="Transparent" SelectionChanged="TabControl_SelectionChanged">
             <!-- 录制页 -->
             <TabItem Header="● 录制" FontSize="13" Padding="16,7">
                 <DockPanel Margin="16,12,16,16">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <TextBlock Text="当前操作:" Style="{StaticResource FieldLabel}" Margin="0,0,8,0"/>
-                        <ComboBox ItemsSource="{Binding Operations}" SelectedItem="{Binding SelectedOperation}"
-                                  DisplayMemberPath="Name" Width="200" VerticalAlignment="Center"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Primary"
-                                   Content="● 录制 (F9)" Command="{Binding ToggleRecordCommand}" Margin="16,0,0,0"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Success"
-                                   Content="✓ 完成编辑" Command="{Binding FinishEditCommand}"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="清空" Command="{Binding ClearCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="加等待" Command="{Binding AddWaitCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="删除选中" Command="{Binding DeleteSelectedCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="↑ 上移" Command="{Binding MoveUpCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="↓ 下移" Command="{Binding MoveDownCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="保存…" Command="{Binding SaveCommand}" Margin="20,0,0,0"/>
+                        <ui:Button Style="{StaticResource RecordToggleButtonStyle}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="■ 停止"
+                                   Command="{Binding StopRecordCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="清空"
+                                   Command="{Binding ClearCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="删除节点"
+                                   Command="{Binding DeleteRecordStepCommand}"/>
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="保存…"
+                                   Command="{Binding SaveCommand}" Margin="20,0,0,0"/>
                     </StackPanel>
 
                     <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
                             BorderBrush="{DynamicResource ControlElevationBorderBrush}"
                             BorderThickness="1" CornerRadius="8" ClipToBounds="True">
                         <DataGrid Name="StepsGrid"
-                                  ItemsSource="{Binding SelectedOperation.Steps}"
+                                  ItemsSource="{Binding RecordingOperation.Steps}"
                                   SelectedItem="{Binding SelectedStep}"
                                   AutoGenerateColumns="False"
                                   CanUserAddRows="False"
@@ -166,10 +262,27 @@
                                   BorderThickness="0"
                                   Background="Transparent">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="110"/>
-                                <DataGridTextColumn Header="X" Binding="{Binding X}" Width="70"/>
-                                <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="70"/>
+                                <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="100"/>
+                                <DataGridTextColumn Header="X" Binding="{Binding X}" Width="60"/>
+                                <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="60"/>
                                 <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*"/>
+                                <DataGridTemplateColumn Header="操作" Width="190">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:Button Content="↑" Padding="8,2" Margin="0,0,4,0"
+                                                           Command="{Binding DataContext.MoveUpRecordCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                                           CommandParameter="{Binding}"/>
+                                                <ui:Button Content="↓" Padding="8,2" Margin="0,0,4,0"
+                                                           Command="{Binding DataContext.MoveDownRecordCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                                           CommandParameter="{Binding}"/>
+                                                <ui:Button Content="✕" Padding="8,2" Appearance="Danger"
+                                                           Command="{Binding DataContext.DeleteRecordStepCommand, RelativeSource={RelativeSource AncestorType=ui:FluentWindow}}"
+                                                           CommandParameter="{Binding}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
@@ -184,6 +297,8 @@
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="加载…" Command="{Binding LoadCommand}"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Primary" Content="▶ 播放 (F10)" Command="{Binding PlayCommand}"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="■ 紧急停止 (F12)" Command="{Binding EmergencyStopCommand}"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="🗑 删除操作" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="📁 保存位置" Command="{Binding ChooseSaveFolderCommand}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="循环次数:" Style="{StaticResource FieldLabel}"/>
@@ -191,46 +306,89 @@
                             <TextBlock Text="倍速:" Style="{StaticResource FieldLabel}" Margin="18,0,0,0"/>
                             <ComboBox Width="90" ItemsSource="{StaticResource SpeedOptions}" SelectedItem="{Binding SpeedMultiplier}"/>
                             <TextBlock VerticalAlignment="Center" Margin="18,0,0,0" Opacity="0.55"
-                                       Text="点操作卡片选中 → 顶部播放；展开操作编辑节点参数、勾选要播放的节点"/>
+                                       Text="点左侧节点选中 → 顶部播放；右侧可编辑参数、勾选要播放的节点"/>
                         </StackPanel>
                     </StackPanel>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ListBox ItemsSource="{Binding Operations}"
-                                 SelectedItem="{Binding SelectedOperation}"
-                                 Background="Transparent" BorderThickness="0"
-                                 HorizontalContentAlignment="Stretch"
-                                 Padding="0">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="Padding" Value="0"/>
-                                    <Setter Property="Margin" Value="0,0,0,12"/>
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:Operation}">
-                                    <ui:Card Padding="0">
-                                        <Expander Padding="16,10">
-                                            <Expander.Header>
-                                                <StackPanel Orientation="Horizontal">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="340"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 左:operation 分组标题 + 扁平节点列表(可点击选中) -->
+                        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Operations}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:Operation}">
+                                        <Border CornerRadius="8" Padding="10" Margin="0,0,0,16"
+                                                MouseLeftButtonUp="OperationCard_Click" Cursor="Hand">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="Transparent"/>
+                                                    <Setter Property="BorderBrush" Value="Transparent"/>
+                                                    <Setter Property="BorderThickness" Value="1.5"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Value="True">
+                                                            <DataTrigger.Binding>
+                                                                <MultiBinding Converter="{StaticResource RefEqConverter}">
+                                                                    <Binding/>
+                                                                    <Binding Path="DataContext.SelectedOperation" RelativeSource="{RelativeSource AncestorType=ui:FluentWindow}"/>
+                                                                </MultiBinding>
+                                                            </DataTrigger.Binding>
+                                                            <Setter Property="BorderBrush" Value="#2F7DF6"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="2,0,0,6">
                                                     <TextBlock Text="🎬" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                    <TextBlock VerticalAlignment="Center" Opacity="0.6" Margin="10,0,0,0"
+                                                    <TextBlock VerticalAlignment="Center" Opacity="0.55" Margin="10,0,0,0"
                                                                Text="{Binding Steps.Count, StringFormat={}{0} 个节点}"/>
                                                 </StackPanel>
-                                            </Expander.Header>
-                                            <Expander.Content>
                                                 <ItemsControl ItemsSource="{Binding Steps}"
-                                                              ItemTemplate="{StaticResource StepNodeTemplate}"
-                                                              Margin="0,8,0,0"/>
-                                            </Expander.Content>
-                                        </Expander>
-                                    </ui:Card>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </ScrollViewer>
+                                                              AlternationCount="{Binding Steps.Count}"
+                                                              ItemTemplate="{StaticResource FlatStepRowTemplate}"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!-- 右:节点属性面板(点击左侧节点后,会全屏弹出它的真实轨迹) -->
+                        <Grid Grid.Column="1" Margin="16,0,0,0">
+                            <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                                    BorderThickness="1" CornerRadius="8">
+                                <Grid>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16,14">
+                                        <StackPanel>
+                                            <TextBlock Text="节点属性" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                            <ContentControl Content="{Binding SelectedStep}"
+                                                            ContentTemplate="{StaticResource StepPropsTemplate}"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               MaxWidth="220" TextAlignment="Center" Opacity="0.5"
+                                               Text="← 点击左侧节点选中并查看属性&#x0a;点「显示轨迹」可全屏查看真实路径(按 Esc 关闭)">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedStep}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
                 </DockPanel>
             </TabItem>
         </TabControl>
