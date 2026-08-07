@@ -58,7 +58,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (State == AppState.Idle) ToggleRecordCommand.Execute(null);
                 else TogglePauseCommand.Execute(null);
                 break;
-            case HotkeyAction.Play: PlayCommand.Execute(null); break;
+            case HotkeyAction.Play:
+                if (State == AppState.Playing) EmergencyStopCommand.Execute(null);
+                else PlayCommand.Execute(null);
+                break;
             case HotkeyAction.EmergencyStop: EmergencyStopCommand.Execute(null); break;
         }
     }
@@ -83,7 +86,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
     partial void OnRecordingOperationChanged(Operation? value) => RefreshCommands();
 
-    /// <summary>Select a step from the flat play list; also set its owning Operation so the path canvas can draw the whole group.</summary>
+    /// <summary>Select a step from the flat play list and set its owning Operation. Does NOT pop the
+    /// overlay — trajectory view is opt-in via ShowTrajectoryCommand (avoids full-screen occlusion).</summary>
     [RelayCommand]
     private void SelectStep(ActionStep? step)
     {
@@ -99,11 +103,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (owner is null) return;
         SelectedOperation = owner;
         SelectedStep = step;
-        if (ShowOverlay() && _overlay is not null)
-        {
-            _overlay.HighlightStep = step;
-            _overlay.SetTrajectory(PlaybackPath.Generate(owner.Steps, _pathRng));
-        }
     }
 
     [RelayCommand(CanExecute = nameof(CanPause))]
@@ -456,6 +455,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanDeleteOperation))]
     private void DeleteOperation()
     {
+        HideOverlay(); // hide full-screen trajectory so the confirm box is visible and no stale path remains
         var op = SelectedOperation;
         if (op is null) return;
         var result = MessageBox.Show($"确定删除操作「{op.Name}」？", "确认删除",
@@ -481,6 +481,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _overlay.SetTrajectory(PlaybackPath.Generate(op.Steps, _pathRng));
     }
     private bool CanViewTrajectory(Operation? op) => op is not null && op.Steps.Count > 0;
+
+    /// <summary>Explicitly open the overlay for the currently selected operation/step (Play-page property panel).</summary>
+    [RelayCommand(CanExecute = nameof(CanShowTrajectory))]
+    private void ShowTrajectory()
+    {
+        var op = SelectedOperation;
+        if (op is null) return;
+        if (ShowOverlay() && _overlay is not null)
+        {
+            _overlay.HighlightStep = SelectedStep;
+            _overlay.SetTrajectory(PlaybackPath.Generate(op.Steps, _pathRng));
+        }
+    }
+    private bool CanShowTrajectory() => SelectedOperation is not null && SelectedOperation.Steps.Count > 0;
 
     /// <summary>On startup, load all recently saved scripts into Operations. Missing files are reported and pruned. Does not auto-select.</summary>
     public void LoadRecent()
@@ -549,6 +563,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         DeleteOperationCommand.NotifyCanExecuteChanged();
         DeleteRecordStepCommand.NotifyCanExecuteChanged();
         ViewTrajectoryCommand.NotifyCanExecuteChanged();
+        ShowTrajectoryCommand.NotifyCanExecuteChanged();
     }
 
     public void Dispose()
