@@ -20,6 +20,15 @@ public sealed class InputRecorder : IDisposable
 
     public bool IsRecording => _hook != IntPtr.Zero;
 
+    /// <summary>True while capture is paused (hook still installed, events dropped). Set via Pause/Resume.</summary>
+    public bool IsPaused { get; private set; }
+
+    /// <summary>Pause capture without uninstalling the hook: incoming mouse events are dropped until Resume.</summary>
+    public void Pause() => IsPaused = true;
+
+    /// <summary>Resume capture after a Pause.</summary>
+    public void Resume() => IsPaused = false;
+
     public InputRecorder()
     {
         _syncCtx = SynchronizationContext.Current ?? new SynchronizationContext();
@@ -28,6 +37,7 @@ public sealed class InputRecorder : IDisposable
     public void Start()
     {
         if (IsRecording) return;
+        IsPaused = false;
         while (_events.TryDequeue(out _)) { }
 
         _proc = HookCallback;
@@ -42,6 +52,7 @@ public sealed class InputRecorder : IDisposable
 
     public void Stop()
     {
+        IsPaused = false;
         if (!IsRecording) return;
         NativeMethods.UnhookWindowsHookEx(_hook);
         _hook = IntPtr.Zero;
@@ -71,7 +82,7 @@ public sealed class InputRecorder : IDisposable
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
-        if (nCode >= 0)
+        if (nCode >= 0 && !IsPaused)
         {
             var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
             var (type, scroll) = MouseMessageTranslator.Translate(wParam.ToInt32(), info.mouseData);
