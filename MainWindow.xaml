@@ -46,6 +46,18 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="PlayStopButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}">
+            <Setter Property="Appearance" Value="Primary"/>
+            <Setter Property="Content" Value="▶ 播放 (F10)"/>
+            <Setter Property="Command" Value="{Binding PlayCommand}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Playing}">
+                    <Setter Property="Appearance" Value="Danger"/>
+                    <Setter Property="Content" Value="■ 停止 (F10)"/>
+                    <Setter Property="Command" Value="{Binding EmergencyStopCommand}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Margin" Value="0,0,6,0"/>
@@ -295,8 +307,7 @@
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="加载…" Command="{Binding LoadCommand}"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Primary" Content="▶ 播放 (F10)" Command="{Binding PlayCommand}"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="■ 紧急停止 (F12)" Command="{Binding EmergencyStopCommand}"/>
+                            <ui:Button Style="{StaticResource PlayStopButtonStyle}"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="🗑 删除操作" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="📁 保存位置" Command="{Binding ChooseSaveFolderCommand}"/>
                         </StackPanel>
@@ -366,7 +377,10 @@
                                 <Grid>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16,14">
                                         <StackPanel>
-                                            <TextBlock Text="节点属性" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                            <TextBlock Text="节点属性" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                                       Content="📍 显示轨迹" Command="{Binding ShowTrajectoryCommand}"
+                                                       Margin="0,0,0,12"/>
                                             <ContentControl Content="{Binding SelectedStep}"
                                                             ContentTemplate="{StaticResource StepPropsTemplate}"/>
                                         </StackPanel>
