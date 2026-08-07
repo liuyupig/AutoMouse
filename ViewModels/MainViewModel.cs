@@ -74,9 +74,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         list.Clear();
         foreach (var s in steps) list.Add(s);
         _overlay?.ResumeRedraw();
-        Status = State == AppState.Recording
-            ? $"录制中 · 已捕获 {list.Count} 步"
-            : $"已录制 {list.Count} 步";
+        Status = State switch
+        {
+            AppState.Recording => $"录制中 · 已捕获 {list.Count} 步",
+            AppState.Paused => $"已暂停录制 · 已捕获 {list.Count} 步（再按继续 / F9）",
+            _ => $"已录制 {list.Count} 步",
+        };
     }
 
     partial void OnSelectedOperationChanged(Operation? value)
@@ -255,6 +258,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanPlay))]
     private async Task PlayAsync()
     {
+        if (State != AppState.Idle && State != AppState.Editing) return;
         HideOverlay();
         if (State == AppState.Editing) State = AppState.Idle;
         var steps = SelectedOperation?.Steps;
@@ -313,7 +317,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void EmergencyStop()
     {
         _playCts?.Cancel();
-        if (State == AppState.Recording) StopRecordCore();
+        if (State == AppState.Recording || State == AppState.Paused) StopRecordCore();
         Status = "已紧急停止";
     }
 

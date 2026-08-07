@@ -47,4 +47,15 @@ public class MainViewModelRecordCommandTests
         vm.State = AppState.Idle;
         Assert.False(vm.StopRecordCommand.CanExecute(null));
     }
+
+    [Fact]
+    public void EmergencyStop_From_Paused_Stops_Recording()
+    {
+        var vm = NewVm();
+        vm.State = AppState.Paused;
+
+        vm.EmergencyStopCommand.Execute(null);
+
+        Assert.Equal(AppState.Idle, vm.State);
+    }
 }
