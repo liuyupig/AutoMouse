@@ -17,6 +17,10 @@ public partial class OverlayWindow : Window
     // Fill/stroke alpha: semi-transparent per spec.
     private static readonly Brush RectFill = new SolidColorBrush(Color.FromArgb(0x28, 0x00, 0xBF, 0xFF));
     private static readonly Brush RectStroke = new SolidColorBrush(Color.FromArgb(0xB0, 0x00, 0xBF, 0xFF));
+    // Highlighted (selected) step stroke — distinct blue, used by the Play-page trajectory view.
+    private static readonly Brush HighlightStroke = new SolidColorBrush(Color.FromArgb(0xFF, 0x2F, 0x7D, 0xF6));
+    // Solid node dot drawn at each anchor center (connector junction).
+    private static readonly Brush NodeDotFill = new SolidColorBrush(Color.FromArgb(0xFF, 0xFF, 0xD7, 0x00));
     private static readonly Brush HandleFill = new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xD7, 0x00));
     private static readonly Brush LineStroke = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xD7, 0x00));
     // Drag end-rect (distinct orange) + dashed start->end connector, per spec §9.
@@ -24,12 +28,26 @@ public partial class OverlayWindow : Window
     private static readonly Brush EndRectStroke = new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xA5, 0x00));
     private static readonly Brush DashLineStroke = new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xA5, 0x00));
     private static readonly DoubleCollection DashPattern = new() { 4.0, 3.0 };
+    // Live mouse-movement trajectory during recording (semi-transparent teal).
+    private static readonly Brush LiveTraceStroke = new SolidColorBrush(Color.FromArgb(0xCC, 0x26, 0xC6, 0xDA));
 
     private ObservableCollection<ActionStep>? _steps;
     private Action<int>? _stepMutated;  // index of the step that was edited
+    private Polyline? _liveTrace;       // live mouse trajectory during recording (kept across redraws)
     private int _dragStepIndex = -1;
     private double _scaleX = 1.0, _scaleY = 1.0;   // DIP-per-physical-pixel
     private int _originX = 0, _originY = 0;  // virtual-screen top-left in physical px (may be negative)
+
+    /// <summary>Step to highlight (blue stroke) when viewing the trajectory from the Play page; null = none.</summary>
+    public ActionStep? HighlightStep
+    {
+        get => _highlightStep;
+        set { _highlightStep = value; Redraw(); }
+    }
+    private ActionStep? _highlightStep;
+
+    /// <summary>Draw corner handles (for drag-editing). Disabled during recording to speed up redraw.</summary>
+    public bool DrawHandles { get; set; } = true;
 
     public OverlayWindow()
     {
@@ -48,6 +66,39 @@ public partial class OverlayWindow : Window
         _stepMutated = stepMutated;
         _steps.CollectionChanged += OnStepsChanged;
         Redraw();
+    }
+
+    /// <summary>Show a precomputed trajectory (e.g. a playback path preview) as a single polyline. Bypasses Redraw. Empty list hides it.</summary>
+    private IReadOnlyList<IntPoint>? _pendingTrajectory;
+
+    public void SetTrajectory(IReadOnlyList<IntPoint> pts)
+    {
+        if (!IsLoaded) { _pendingTrajectory = pts; return; } // Show() raises Loaded async; defer until then
+        RenderTrajectory(pts);
+    }
+
+    private void RenderTrajectory(IReadOnlyList<IntPoint> pts)
+    {
+        if (pts.Count == 0) { if (_liveTrace is not null) _liveTrace.Points.Clear(); return; }
+        _liveTrace ??= NewLiveTrace();
+        var pc = _liveTrace.Points;
+        pc.Clear(); // replace the whole path on each call (avoid stacking on repeat clicks)
+        foreach (var p in pts)
+            pc.Add(new Point(DipX(p.X - _originX), DipY(p.Y - _originY)));
+    }
+
+    private Polyline NewLiveTrace()
+    {
+        var pl = new Polyline
+        {
+            Stroke = LiveTraceStroke,
+            StrokeThickness = 1.5,
+            StrokeLineJoin = PenLineJoin.Round,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+        };
+        Surface.Children.Insert(0, pl); // under anchors
+        return pl;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -71,6 +122,7 @@ public partial class OverlayWindow : Window
         hwndSource?.AddHook(WndProc);
 
         Redraw();
+        if (_pendingTrajectory is not null) { var p = _pendingTrajectory; _pendingTrajectory = null; RenderTrajectory(p); }
     }
 
     // Physical px → DIP for drawing.
@@ -80,12 +132,28 @@ public partial class OverlayWindow : Window
     private int PxX(double dip) => (int)Math.Round(dip * _scaleX);
     private int PxY(double dip) => (int)Math.Round(dip * _scaleY);
 
-    private void OnStepsChanged(object? s, NotifyCollectionChangedEventArgs e) => Redraw();
+    private bool _redrawSuspended;
+    private long _lastRedrawMs; // throttle: redraw at most ~every 150ms during recording
+    private void OnStepsChanged(object? s, NotifyCollectionChangedEventArgs e) => TryRedraw();
+
+    /// <summary>Batch updates: suppress Redraw until ResumeRedraw (avoids per-Add redraw storms).</summary>
+    public void SuspendRedraw() => _redrawSuspended = true;
+    public void ResumeRedraw() { _redrawSuspended = false; TryRedraw(); }
+
+    private void TryRedraw()
+    {
+        if (_redrawSuspended) return;
+        long now = Environment.TickCount64;
+        if (now - _lastRedrawMs < 150) return; // throttle
+        _lastRedrawMs = now;
+        Redraw();
+    }
 
     private void Redraw()
     {
         if (_steps is null || !IsLoaded) return;
         Surface.Children.Clear();
+        if (_liveTrace is not null) Surface.Children.Insert(0, _liveTrace); // keep live trace across redraws
         if (_steps.Count == 0) return;
 
         var centers = new List<Point>();
@@ -103,11 +171,14 @@ public partial class OverlayWindow : Window
             Canvas.SetLeft(body, DipX(rect.X - _originX));
             Canvas.SetTop(body, DipY(rect.Y - _originY));
             Surface.Children.Add(body);
-            // corner handles
-            AddHandle(rect.X, rect.Y, (s, HitRegion.CornerTL));
-            AddHandle(rect.Right, rect.Y, (s, HitRegion.CornerTR));
-            AddHandle(rect.X, rect.Bottom, (s, HitRegion.CornerBL));
-            AddHandle(rect.Right, rect.Bottom, (s, HitRegion.CornerBR));
+            // corner handles (skipped during recording for faster redraw)
+            if (DrawHandles)
+            {
+                AddHandle(rect.X, rect.Y, (s, HitRegion.CornerTL));
+                AddHandle(rect.Right, rect.Y, (s, HitRegion.CornerTR));
+                AddHandle(rect.X, rect.Bottom, (s, HitRegion.CornerBL));
+                AddHandle(rect.Right, rect.Bottom, (s, HitRegion.CornerBR));
+            }
             centers.Add(new Point(rect.Center.X, rect.Center.Y));
 
             // Drag: also draw the end rect (orange, dashed border) and a dashed
@@ -146,6 +217,36 @@ public partial class OverlayWindow : Window
                 Stroke = LineStroke, StrokeThickness = 1.5,
             };
             Surface.Children.Insert(0, line); // lines under rects
+        }
+
+        // Node dots at each anchor center; the selected step gets an outer ring.
+        for (int i = 0; i < centers.Count; i++)
+        {
+            var c = centers[i];
+            double x = DipX((int)c.X - _originX);
+            double y = DipY((int)c.Y - _originY);
+            if (ReferenceEquals(_steps[i], _highlightStep))
+            {
+                const double ringR = 11;
+                var ring = new Ellipse
+                {
+                    Width = ringR * 2, Height = ringR * 2,
+                    Stroke = HighlightStroke, StrokeThickness = 2.5,
+                    Fill = Brushes.Transparent,
+                };
+                Canvas.SetLeft(ring, x - ringR);
+                Canvas.SetTop(ring, y - ringR);
+                Surface.Children.Add(ring);
+            }
+            const double dotR = 5.5;
+            var dot = new Ellipse
+            {
+                Width = dotR * 2, Height = dotR * 2,
+                Fill = NodeDotFill, Stroke = Brushes.White, StrokeThickness = 1.5,
+            };
+            Canvas.SetLeft(dot, x - dotR);
+            Canvas.SetTop(dot, y - dotR);
+            Surface.Children.Add(dot);
         }
     }
 

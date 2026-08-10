@@ -6,12 +6,19 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>AutoMouse</RootNamespace>
     <DefaultItemExcludes>$(DefaultItemExcludes);AutoMouse.Tests\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="AutoMouse.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UseWindowsForms adds System.Drawing & System.Windows.Forms to implicit usings, colliding with WPF (Brush/Point/Application/MouseEventArgs). Drop both; FolderBrowserDialog is fully-qualified. -->
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
   </ItemGroup>
 
   <ItemGroup>

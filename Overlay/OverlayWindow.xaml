@@ -4,6 +4,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AutoMouse Overlay" WindowStyle="None" ResizeMode="NoResize"
         AllowsTransparency="True" Background="Transparent"
-        Topmost="True" ShowInTaskbar="False" WindowStartupLocation="Manual">
-    <Canvas x:Name="Surface" Background="Transparent" />
+        Topmost="True" ShowActivated="False" ShowInTaskbar="False" WindowStartupLocation="Manual">
+    <Grid>
+        <Canvas x:Name="Surface" Background="Transparent" />
+        <TextBlock Text="按 Esc 关闭轨迹视图 · 可拖拽矩形微调"
+                   Foreground="#FFD700" Opacity="0.7" FontSize="13"
+                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,20,0" />
+    </Grid>
 </Window>

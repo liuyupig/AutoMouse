@@ -33,6 +33,7 @@ public class MainViewModelRecordCommandTests
     public void Stop_From_Paused_Goes_Idle()
     {
         var vm = NewVm();
+        vm.State = AppState.Recording; // 走合法路径到达 Paused（Idle→Recording→Paused）
         vm.State = AppState.Paused;
 
         Assert.True(vm.StopRecordCommand.CanExecute(null));
@@ -52,6 +53,7 @@ public class MainViewModelRecordCommandTests
     public void EmergencyStop_From_Paused_Stops_Recording()
     {
         var vm = NewVm();
+        vm.State = AppState.Recording; // 走合法路径到达 Paused（Idle→Recording→Paused）
         vm.State = AppState.Paused;
 
         vm.EmergencyStopCommand.Execute(null);
