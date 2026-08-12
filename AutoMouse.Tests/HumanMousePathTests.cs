@@ -25,10 +25,25 @@ public class HumanMousePathTests
     public void Interior_Lateral_Offset_Stays_Within_Band_Along_Strictly_Horizontal_Line()
     {
         // Horizontal line from (0,0)->(300,0): axis = X, lateral = Y.
-        // band = clamp(300*0.12, 4, 60) = 36 → |Y| <= 18 for every interior point.
+        // band = clamp(300*0.08, 3, 30) = 24 → |Y| <= 12 for every point. Low-pass + sin(πt) taper keeps
+        // the smoothed wobble bounded by band/2 = 12 and pulled to 0 at both ends.
         var path = HumanMousePath.Generate(new IntPoint(0, 0), new IntPoint(300, 0), new Random(3));
         foreach (var p in path)
-            Assert.InRange(Math.Abs(p.Y), 0, 18);
+            Assert.InRange(Math.Abs(p.Y), 0, 12);
+    }
+
+    /// <summary>"夸张/锯齿"回归保护：平滑低通模型下相邻点横向(y)跳变远小于 band/2；
+    /// 旧版逐点独立白噪声会让相邻点跳满整个 band(≈30) → 锯齿。这里用长直线放大效果。</summary>
+    [Fact]
+    public void Smoothed_Wobble_Steps_Are_Gentle_Not_Zigzag()
+    {
+        // (0,0)->(2000,0): band = clamp(2000*0.08, 3, 30) = 30 → maxOffset = 15. 低通保证 |Δlat| < 15
+        // 对任意种子成立（Δoffset ≤ 0.3·2·maxOffset = 9，加 sin 变化项 < 1）。白噪声模型会逼近 30。
+        var path = HumanMousePath.Generate(new IntPoint(0, 0), new IntPoint(2000, 0), new Random(5));
+        double maxStep = 0;
+        for (int i = 1; i < path.Count; i++)
+            maxStep = Math.Max(maxStep, Math.Abs(path[i].Y - path[i - 1].Y));
+        Assert.True(maxStep < 15, $"lateral step too jumpy for a smoothed path: {maxStep}");
     }
 
     [Fact]
@@ -57,7 +72,12 @@ public class HumanMousePathTests
         var b = HumanMousePath.Generate(new IntPoint(0, 0), new IntPoint(300, 0), new Random(2));
         Assert.Equal(a[0], b[0]);
         Assert.Equal(a[^1], b[^1]);
-        Assert.NotEqual(a[1], b[1]);
+        // 两端 sin(πt) 收口 + 低通从 0 起步，把首末几个内部点钉在轴线上（任何种子都同值），
+        // 所以不能只比 a[1]；只要内部存在任意差异即可证明种子确实影响路径。
+        bool anyDiffer = false;
+        for (int i = 1; i < a.Count - 1; i++)
+            if (a[i] != b[i]) { anyDiffer = true; break; }
+        Assert.True(anyDiffer, "different seeds should yield different interior points");
     }
 
     [Fact]
