@@ -24,7 +24,7 @@ public class LanguagePackIOTests
         var pack = JsonSerializer.Deserialize<LanguagePack>(s!)!;
         Assert.Equal("en", pack.Culture);
         Assert.Equal("English", pack.DisplayName);
-        Assert.True(pack.Keys.Count > 30);
+        Assert.True(pack.Keys.Count >= 69);
         Assert.Contains("status.idle", pack.Keys.Keys);
     }
 
@@ -35,9 +35,12 @@ public class LanguagePackIOTests
         using var zh = OpenEmbedded("Localization.strings.zh.json");
         var enPack = JsonSerializer.Deserialize<LanguagePack>(en!)!;
         var zhPack = JsonSerializer.Deserialize<LanguagePack>(zh!)!;
+        Assert.Equal("zh-CN", zhPack.Culture);
+        Assert.Equal("中文", zhPack.DisplayName);
         Assert.Equal(zhPack.Keys.Count, enPack.Keys.Count);
-        Assert.Superset(
-            new HashSet<string>(enPack.Keys.Keys),
-            new HashSet<string>(zhPack.Keys.Keys));
+        var enKeys = new HashSet<string>(enPack.Keys.Keys);
+        var zhKeys = new HashSet<string>(zhPack.Keys.Keys);
+        Assert.Superset(enKeys, zhKeys);   // every zh key is in en
+        Assert.Superset(zhKeys, enKeys);   // every en key is in zh → sets equal
     }
 }

@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+
+namespace AutoMouse.Localization;
+
+/// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus (Task 3)
+/// external packs from %AppData%/AutoMouse/langs. Lookups fall back to "en" then to the key itself.
+/// Raises PropertyChanged("Item") on SetCulture so LocalizeExtension can re-write bound targets.</summary>
+public sealed class LocalizationService : INotifyPropertyChanged
+{
+    public const string FallbackCulture = "en";
+
+    private readonly Dictionary<string, LanguagePack> _packs = new();   // cultureId -> pack (external overrides built-in)
+    private string _current = FallbackCulture;
+
+    public static LocalizationService Instance { get; } = new();
+
+    public string CurrentCulture => _current;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Load built-in embedded packs. External packs are merged in by ReloadExternal (Task 3).</summary>
+    public void Initialize()
+    {
+        _packs.Clear();
+        foreach (var name in Assembly.GetExecutingAssembly().GetManifestResourceNames()
+                     .Where(n => n.StartsWith("AutoMouse.Localization.strings.", StringComparison.Ordinal)))
+            LoadEmbedded(name);
+        if (!_packs.ContainsKey(FallbackCulture))
+            throw new InvalidDataException("Built-in English pack missing.");
+    }
+
+    private void LoadEmbedded(string resourceName)
+    {
+        using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName);
+        if (s is null) return;
+        var pack = JsonSerializer.Deserialize<LanguagePack>(s);
+        if (pack is not null && !string.IsNullOrWhiteSpace(pack.Culture))
+            _packs[pack.Culture] = pack;   // external overwrites built-in if same culture
+    }
+
+    public string this[string key]
+    {
+        get
+        {
+            if (Resolve(_current, key, out var v)) return v!;
+            if (_current != FallbackCulture && Resolve(FallbackCulture, key, out v)) return v!;
+            return key;
+        }
+    }
+
+    public string T(string key, params object?[] args)
+    {
+        var raw = this[key];
+        return args is null || args.Length == 0 ? raw : string.Format(raw, args);
+    }
+
+    public void SetCulture(string cultureId)
+    {
+        var id = _packs.ContainsKey(cultureId) ? cultureId : FallbackCulture;
+        if (id == _current) return;
+        _current = id;
+        OnPropertyChanged(nameof(CurrentCulture));
+        OnPropertyChanged("Item");   // tells LocalizeExtension to re-resolve every bound key
+    }
+
+    private bool Resolve(string culture, string key, out string? value)
+    {
+        value = null;
+        return _packs.TryGetValue(culture, out var pack) && pack.Keys.TryGetValue(key, out value);
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
