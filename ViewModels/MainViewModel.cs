@@ -34,7 +34,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel()
     {
-        _recorder.StepsUpdated += OnStepsUpdated;
+        _recorder.StepsChanged += OnStepsChanged;
         _hotkeys.Triggered += OnHotkey;
         Operations.CollectionChanged += (_, _) => RefreshCommands();
     }
@@ -83,6 +83,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         FinishEditCommand.NotifyCanExecuteChanged();
         DeleteOperationCommand.NotifyCanExecuteChanged();
         DeleteRecordStepCommand.NotifyCanExecuteChanged();
+        MoveUpRecordCommand.NotifyCanExecuteChanged();
+        MoveDownRecordCommand.NotifyCanExecuteChanged();
         ViewTrajectoryCommand.NotifyCanExecuteChanged();
         ShowTrajectoryCommand.NotifyCanExecuteChanged();
     }

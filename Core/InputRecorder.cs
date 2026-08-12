@@ -14,9 +14,12 @@ public sealed class InputRecorder : IDisposable
     private readonly SynchronizationContext _syncCtx;
     private CancellationTokenSource? _cts;
     private Task? _loop;
+    private EventAggregator _aggregator = new();
 
-    /// <summary>Raised on the captured (UI) thread with the current aggregated step list.</summary>
-    public event Action<IReadOnlyList<ActionStep>>? StepsUpdated;
+    /// <summary>Raised on the UI thread with the incremental changes captured since the last tick.
+    /// Consumers append/replace rather than rebuild, so edits made during a pause are never overwritten
+    /// (this replaces the old full-list StepsUpdated that cleared &amp; repopulated on every capture).</summary>
+    public event Action<IReadOnlyList<StepChange>>? StepsChanged;
 
     public bool IsRecording => _hook != IntPtr.Zero;
 
@@ -39,6 +42,7 @@ public sealed class InputRecorder : IDisposable
         if (IsRecording) return;
         IsPaused = false;
         while (_events.TryDequeue(out _)) { }
+        _aggregator = new EventAggregator();
 
         _proc = HookCallback;
         IntPtr hMod = NativeMethods.GetModuleHandle(null);
@@ -60,7 +64,7 @@ public sealed class InputRecorder : IDisposable
         _cts?.Cancel();
         try { _loop?.Wait(); } catch { /* aggregation loop cancelled */ }
 
-        PublishSnapshot(); // final pass (applies double-click merge)
+        DrainAndPublish(); // final pass: flush any events queued since the last tick (no full rebuild)
     }
 
     private async Task AggregationLoopAsync(CancellationToken ct)
@@ -69,15 +73,26 @@ public sealed class InputRecorder : IDisposable
         {
             try { await Task.Delay(100, ct).ConfigureAwait(false); }
             catch (TaskCanceledException) { break; }
-            PublishSnapshot();
+            DrainAndPublish();
         }
     }
 
-    private void PublishSnapshot()
+    /// <summary>Drain the raw-event queue through the aggregator and post the resulting incremental
+    /// changes to the UI thread. While paused, also drop in-progress presses so a stray up after
+    /// resume can't pair with a stale down into a phantom long drag/click.</summary>
+    private void DrainAndPublish()
     {
-        var snapshot = _events.ToArray();
-        var steps = EventAggregator.Aggregate(snapshot);
-        _syncCtx.Post(_ => StepsUpdated?.Invoke(steps), null);
+        if (IsPaused) _aggregator.DropPending();
+        if (_events.IsEmpty) return;
+
+        var batch = new List<StepChange>();
+        while (_events.TryDequeue(out var e))
+        {
+            var change = _aggregator.Process(e);
+            if (change.HasValue) batch.Add(change.Value);
+        }
+        if (batch.Count > 0)
+            _syncCtx.Post(_ => StepsChanged?.Invoke(batch), null);
     }
 
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)

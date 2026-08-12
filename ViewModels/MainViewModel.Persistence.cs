@@ -15,9 +15,11 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanSaveRecord))]
     private void Save()
     {
+        if (State == AppState.Paused) FinalizeRecordingForSave(); // stop + publish to Play page + idle (skips Editing)
         if (State == AppState.Editing) { _overlays.Hide(); State = AppState.Idle; }
         var op = RecordingOperation;
         if (op is null) return;
+        if (op.Steps.Count == 0) { Status = "未捕获任何点击/滚动，无需保存"; return; }
         var settings = AppSettingsStore.Load();
         var dlg = new SaveFileDialog
         {
@@ -130,5 +132,5 @@ public partial class MainViewModel
     }
 
     private bool CanSaveOrLoad() => State == AppState.Idle || State == AppState.Editing;
-    private bool CanSaveRecord() => (State == AppState.Idle || State == AppState.Editing) && RecordingOperation is not null;
+    private bool CanSaveRecord() => (State == AppState.Idle || State == AppState.Editing || State == AppState.Paused) && RecordingOperation is not null;
 }

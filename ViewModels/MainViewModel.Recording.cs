@@ -8,14 +8,19 @@ namespace AutoMouse.ViewModels;
 /// <summary>录制：开始/暂停/停止录制、清空、删除节点、录制页节点排序，以及录制回调刷新。</summary>
 public partial class MainViewModel
 {
-    private void OnStepsUpdated(IReadOnlyList<ActionStep> steps)
+    private void OnStepsChanged(IReadOnlyList<StepChange> changes)
     {
         var list = RecordingOperation?.Steps;
         if (list is null) return;
-        _overlays.SuspendRedraw(); // batch: avoid per-Add Redraw storms while rebuilding the list
-        list.Clear();
-        foreach (var s in steps) list.Add(s);
-        _overlays.ResumeRedraw();
+        // Incremental: append each newly captured step, or rewrite the last step when a click merges
+        // into a double-click. We never Clear+rebuild, so edits made during a pause (move/delete) are
+        // preserved across resume and stop.
+        foreach (var c in changes)
+        {
+            if (c.Kind == ChangeKind.Append) list.Add(c.Step);
+            else if (list.Count > 0) list[list.Count - 1] = c.Step;
+            else list.Add(c.Step);
+        }
         Status = State switch
         {
             AppState.Recording => $"录制中 · 已捕获 {list.Count} 步",
@@ -45,7 +50,8 @@ public partial class MainViewModel
     [RelayCommand(CanExecute = nameof(CanStopRecord))]
     private void StopRecord()
     {
-        if (State == AppState.Paused) _recorder.Resume(); // ensure final snapshot flushes
+        // No Resume/flush: InputRecorder.Stop drains its event queue itself (incrementally, not a full
+        // rebuild), so edits made during a pause survive the stop.
         StopRecordCore();
     }
     private bool CanStopRecord() => State == AppState.Recording || State == AppState.Paused;
@@ -100,14 +106,26 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>从暂停态收尾录制以供保存：停止录制器、把操作发布到播放页(Operations)、隐藏 overlay、回空闲。
+    /// 跳过 Editing/拖拽调整环节——需要拖拽改目标矩形时用 StopRecord。供 Save 在 Paused 下调用。</summary>
+    private void FinalizeRecordingForSave()
+    {
+        _recorder.Stop();
+        var op = RecordingOperation;
+        if (op is not null && op.Steps.Count > 0 && !Operations.Contains(op)) Operations.Add(op);
+        _overlays.Hide();
+        State = AppState.Idle;
+    }
+
     [RelayCommand(CanExecute = nameof(CanClearRecord))]
     private void Clear()
     {
+        if (State == AppState.Paused) { _recorder.Stop(); _overlays.Hide(); State = AppState.Idle; }
         if (State == AppState.Editing) { _overlays.Hide(); State = AppState.Idle; }
         RecordingOperation = null; // discard current recording; saved ops in Operations keep their steps
         Status = "已清空当前录制";
     }
-    private bool CanClearRecord() => (State == AppState.Idle || State == AppState.Editing) && RecordingOperation is not null;
+    private bool CanClearRecord() => (State == AppState.Idle || State == AppState.Editing || State == AppState.Paused) && RecordingOperation is not null;
 
     [RelayCommand(CanExecute = nameof(CanDeleteRecordStep))]
     private void DeleteRecordStep(ActionStep? step)
@@ -123,10 +141,22 @@ public partial class MainViewModel
     private bool CanDeleteRecordStep(ActionStep? step)
     {
         step ??= SelectedStep;
-        return RecordingOperation is not null && step is not null && (State == AppState.Idle || State == AppState.Editing);
+        // 允许 Idle/Editing/Paused 删除锚点；录制中（Recording）不行——录制期列表尾部必须是捕获顺序，
+        // 否则双击合并的 ReplaceLast 会改写到被用户挪动过的错误节点。
+        return RecordingOperation is not null && step is not null
+            && (State == AppState.Idle || State == AppState.Editing || State == AppState.Paused);
     }
 
-    [RelayCommand]
+    /// <summary>录制页节点上下移动的可用性：与删除同一规则——仅 Idle/Editing/Paused，录制中禁用。
+    /// 录制期列表归录制器追加所有，用户编辑会破坏 ReplaceLast 所依赖的“尾部=捕获顺序”不变量。</summary>
+    private bool CanEditRecordStep(ActionStep? step)
+    {
+        step ??= SelectedStep;
+        return RecordingOperation is not null && step is not null
+            && (State == AppState.Idle || State == AppState.Editing || State == AppState.Paused);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEditRecordStep))]
     private void MoveUpRecord(ActionStep? step)
     {
         var steps = RecordingOperation?.Steps;
@@ -137,7 +167,7 @@ public partial class MainViewModel
         _overlays.Redraw();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanEditRecordStep))]
     private void MoveDownRecord(ActionStep? step)
     {
         var steps = RecordingOperation?.Steps;
