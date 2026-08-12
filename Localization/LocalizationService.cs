@@ -1,10 +1,12 @@
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using AutoMouse.Persistence;
 
 namespace AutoMouse.Localization;
 
@@ -73,6 +75,62 @@ public sealed class LocalizationService : INotifyPropertyChanged
     {
         value = null;
         return _packs.TryGetValue(culture, out var pack) && pack.Keys.TryGetValue(key, out value);
+    }
+
+    public static string LangDir => Path.Combine(
+        AppSettingsStore.AppDataRoot, "langs");
+
+    public IReadOnlyList<(string Culture, string DisplayName)> AvailableCultures
+        => _packs.Values.Select(p => (p.Culture, p.DisplayName)).OrderBy(t => t.Culture).ToList();
+
+    /// <summary>Scan %AppData%/AutoMouse/langs/*.json and merge (external overrides built-in same culture).</summary>
+    public void ReloadExternal()
+    {
+        if (!Directory.Exists(LangDir)) return;
+        foreach (var f in Directory.GetFiles(LangDir, "*.json"))
+        {
+            try
+            {
+                var pack = JsonSerializer.Deserialize<LanguagePack>(File.ReadAllText(f));
+                if (pack is not null && !string.IsNullOrWhiteSpace(pack.Culture))
+                    _packs[pack.Culture] = pack;
+            }
+            catch { /* skip malformed external pack */ }
+        }
+        // ensure current culture still valid; if its pack got replaced it stays (id unchanged)
+    }
+
+    /// <summary>Validate + copy to langs/{culture}.json + reload. Returns false on invalid file.</summary>
+    public bool ImportLanguage(string sourcePath)
+    {
+        try
+        {
+            var pack = JsonSerializer.Deserialize<LanguagePack>(File.ReadAllText(sourcePath));
+            if (pack is null || string.IsNullOrWhiteSpace(pack.Culture) || pack.Keys.Count == 0)
+                return false;
+            Directory.CreateDirectory(LangDir);
+            File.Copy(sourcePath, Path.Combine(LangDir, pack.Culture + ".json"), overwrite: true);
+            _packs[pack.Culture] = pack;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Write a translation template: the en pack with all values blanked (keys preserved).
+    /// Culture/DisplayName are kept from the en pack so the file is a valid, self-identifying starting
+    /// point a translator copies and overwrites.</summary>
+    public void ExportTemplate(string destPath)
+    {
+        if (!_packs.TryGetValue(FallbackCulture, out var en))
+            throw new InvalidOperationException("English pack missing.");
+        var tpl = new LanguagePack
+        {
+            Culture = en.Culture,
+            DisplayName = en.DisplayName,
+            Keys = en.Keys.ToDictionary(k => k.Key, _ => "")
+        };
+        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        File.WriteAllText(destPath, JsonSerializer.Serialize(tpl, new JsonSerializerOptions { WriteIndented = true }));
     }
 
     private void OnPropertyChanged([CallerMemberName] string? name = null)
