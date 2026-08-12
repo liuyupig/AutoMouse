@@ -42,6 +42,41 @@ public partial class MainViewModel
         Status = $"已保存操作「{op.Name}」到 {dlg.FileName}";
     }
 
+    /// <summary>松手即自动落盘：overlay 拖拽改锚点(大小/位置)、或播放页 ↑/↓/✕ 改步骤后，若该操作已存过
+    /// (有 FilePath)，立刻把整脚本写回它的文件，无弹窗。read-modify-write：先读回原文件的
+    /// LoopCount/SpeedMultiplier（它们是全局设置，可能与该操作当初存的值不同），只替换 Steps，避免编辑 A
+    /// 操作时用 B 操作的全局值覆盖。从没存过的操作无 FilePath，静默跳过（需先手动存一次建立文件）。</summary>
+    internal void AutoSaveEditedOperation(Operation? op)
+    {
+        if (op is null || op.FilePath is null) return;
+        try
+        {
+            MacroScript script;
+            if (File.Exists(op.FilePath))
+            {
+                script = ScriptRepository.Load(op.FilePath);
+                script.Name = op.Name;
+                script.Steps = op.Steps.ToList();
+            }
+            else
+            {
+                script = new MacroScript
+                {
+                    Name = op.Name,
+                    Steps = op.Steps.ToList(),
+                    LoopCount = LoopCount,
+                    SpeedMultiplier = SpeedMultiplier,
+                };
+            }
+            ScriptRepository.Save(script, op.FilePath);
+            Status = $"已自动保存「{op.Name}」";
+        }
+        catch (Exception ex)
+        {
+            Status = $"自动保存失败：{ex.Message}";
+        }
+    }
+
     private string DefaultSaveFileName(System.Collections.Generic.IReadOnlyList<ActionStep> steps)
     {
         int actionCount = steps.Count(s => s.Type != ActionType.Wait);

@@ -184,7 +184,7 @@
 
         <!-- Right-pane parameter editor for the selected step. -->
         <DataTemplate x:Key="StepPropsTemplate" DataType="{x:Type core:ActionStep}">
-            <StackPanel>
+            <StackPanel LostFocus="StepProps_LostFocus">
                 <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="X:" Style="{StaticResource FieldLabel}" Width="34"/>
@@ -250,12 +250,8 @@
                 <DockPanel Margin="16,12,16,16">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12">
                         <ui:Button Style="{StaticResource RecordToggleButtonStyle}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="■ 停止"
-                                   Command="{Binding StopRecordCommand}"/>
                         <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="清空"
                                    Command="{Binding ClearCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="删除节点"
-                                   Command="{Binding DeleteRecordStepCommand}"/>
                         <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="保存…"
                                    Command="{Binding SaveCommand}" Margin="20,0,0,0"/>
                     </StackPanel>

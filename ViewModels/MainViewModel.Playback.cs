@@ -16,18 +16,25 @@ public partial class MainViewModel
     private void SelectStep(ActionStep? step)
     {
         if (step is null) return;
-        Operation? owner = null;
-        foreach (var op in Operations)
-        {
-            bool found = false;
-            for (int i = 0; i < op.Steps.Count; i++)
-                if (ReferenceEquals(op.Steps[i], step)) { found = true; break; }
-            if (found) { owner = op; break; }
-        }
+        var owner = OwnerOf(step);
         if (owner is null) return;
         SelectedOperation = owner;
         SelectedStep = step;
-        // 轨迹视图改为显式触发（ShowTrajectoryCommand / 📍），不再在选中节点时自动弹全屏 overlay。
+        // 点节点行：弹全屏 overlay 显示该操作真实路径，并高亮所点节点（恢复节点选中即预览的行为）。
+        if (_overlays.ShowEdit(owner.Steps, RefreshEditedStep))
+            _overlays.SetTrajectory(step, PlaybackPath.Generate(owner.Steps, _pathRng));
+    }
+
+    /// <summary>在 Operations 里按引用找到 step 所属的 operation（找不到返回 null）。
+    /// SelectStep 和属性面板 LostFocus 自动保存共用：属性面板绑定的是全局 SelectedStep，而
+    /// SelectedOperation 可能是另一个操作（用户点了别的卡片），所以落盘必须存 step 真正所属的 op。
+    /// 用 ReferenceEquals：两个操作可能含值相等的 step，只有引用匹配才算"它的"。</summary>
+    internal Operation? OwnerOf(ActionStep step)
+    {
+        foreach (var op in Operations)
+            for (int i = 0; i < op.Steps.Count; i++)
+                if (ReferenceEquals(op.Steps[i], step)) return op;
+        return null;
     }
 
     [RelayCommand(CanExecute = nameof(CanPlay))]
@@ -96,13 +103,16 @@ public partial class MainViewModel
         Status = "已紧急停止";
     }
 
-    /// <summary>点击 🎬 操作卡片：选中该操作并弹出 overlay，用 HumanMousePath 预览播放路径。</summary>
+    /// <summary>点击 🎬 操作卡片：选中该操作并弹出全屏 overlay，预览该操作的真实播放路径（Human/Straight
+    /// 逐段拼接，不高亮单个节点——整条路径视角）。节点行点击走 SelectStep，仅选中不弹屏（避免每点
+    /// 一个节点都全屏遮挡主窗口）；显式单节点高亮预览用 ShowTrajectoryCommand（📍）。</summary>
     [RelayCommand(CanExecute = nameof(CanViewTrajectory))]
     private void ViewTrajectory(Operation? op)
     {
         if (op is null) return;
         SelectedOperation = op;
-        // 轨迹预览改为显式触发（ShowTrajectoryCommand / 📍）；此处仅选中操作，避免全屏 overlay 遮挡主窗口。
+        if (_overlays.ShowEdit(op.Steps, RefreshEditedStep))
+            _overlays.SetTrajectory(null, PlaybackPath.Generate(op.Steps, _pathRng));
     }
     private bool CanViewTrajectory(Operation? op) => op is not null && op.Steps.Count > 0;
 
@@ -117,6 +127,16 @@ public partial class MainViewModel
     }
     private bool CanShowTrajectory() => SelectedOperation is not null && SelectedOperation.Steps.Count > 0;
 
+    /// <summary>播放页 steps 顺序/内容变化后（↑/↓ 排序、删除）：立刻重画连接线 + 真实路径。
+    /// HighlightStep 的 setter 恒触发 Redraw（连接线按新顺序），SetTrajectory 重算并更新 _liveTrace
+    ///（真实路径按新顺序）——单靠 Redraw 只刷新连接线，旧的真实路径折线会残留。</summary>
+    private void RefreshPlayTrajectory()
+    {
+        var steps = SelectedOperation?.Steps;
+        if (steps is null) return;
+        _overlays.SetTrajectory(SelectedStep, PlaybackPath.Generate(steps, _pathRng));
+    }
+
     // Play-page per-node row buttons — mirror the Record page's ↑/↓/✕, operating directly on the
     // passed step inside the selected operation (no reliance on a separate selection gesture).
     [RelayCommand]
@@ -128,7 +148,8 @@ public partial class MainViewModel
         if (i <= 0) return;
         (steps[i - 1], steps[i]) = (steps[i], steps[i - 1]);
         SelectedStep = steps[i - 1];
-        _overlays.Redraw();
+        RefreshPlayTrajectory();
+        AutoSaveEditedOperation(SelectedOperation); // 排序后写回该操作文件
     }
 
     [RelayCommand]
@@ -140,7 +161,8 @@ public partial class MainViewModel
         if (i < 0 || i >= steps.Count - 1) return;
         (steps[i + 1], steps[i]) = (steps[i], steps[i + 1]);
         SelectedStep = steps[i + 1];
-        _overlays.Redraw();
+        RefreshPlayTrajectory();
+        AutoSaveEditedOperation(SelectedOperation); // 排序后写回该操作文件
     }
 
     [RelayCommand]
@@ -151,6 +173,8 @@ public partial class MainViewModel
         steps.Remove(step);
         if (ReferenceEquals(SelectedStep, step)) SelectedStep = null;
         Status = $"已删除节点（剩余 {steps.Count} 步）";
-        _overlays.Redraw();
+        RefreshPlayTrajectory();
+        // 已存档的操作：AutoSave 会把状态覆盖为「已自动保存」；未存档则保留上面的删除提示。
+        AutoSaveEditedOperation(SelectedOperation);
     }
 }

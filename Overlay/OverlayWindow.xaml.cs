@@ -68,13 +68,20 @@ public partial class OverlayWindow : Window
         Redraw();
     }
 
-    /// <summary>Show a precomputed trajectory (e.g. a playback path preview) as a single polyline. Bypasses Redraw. Empty list hides it.</summary>
-    private IReadOnlyList<IntPoint>? _pendingTrajectory;
+    /// <summary>The trajectory currently shown as a single polyline (e.g. a playback-path preview).
+    /// Kept across calls so it can be (re)rendered once DPI/origin are known; empty list hides it.</summary>
+    private IReadOnlyList<IntPoint>? _trajectory;
+
+    /// <summary>True only after OnLoaded has computed _scaleX/_originX. IsLoaded is NOT a safe proxy:
+    /// WPF flips IsLoaded=true when the window joins the tree, which can happen BEFORE the Loaded
+    /// handler runs — so drawing on IsLoaded alone paints with default coords (origin 0,0, scale 1)
+    /// and the path lands off-screen. This was the "click sometimes shows the path, sometimes not" race.</summary>
+    private bool _coordsReady;
 
     public void SetTrajectory(IReadOnlyList<IntPoint> pts)
     {
-        if (!IsLoaded) { _pendingTrajectory = pts; return; } // Show() raises Loaded async; defer until then
-        RenderTrajectory(pts);
+        _trajectory = pts;                       // remember so OnLoaded (or a later call) can render it
+        if (_coordsReady) RenderTrajectory(pts); // before coords are ready we'd paint at (0,0)/scale 1 — defer
     }
 
     private void RenderTrajectory(IReadOnlyList<IntPoint> pts)
@@ -121,8 +128,9 @@ public partial class OverlayWindow : Window
         var hwndSource = HwndSource.FromHwnd(helper.Handle);
         hwndSource?.AddHook(WndProc);
 
+        _coordsReady = true;   // DPI/origin usable from here; drawing before this used default (0,0)/scale 1
         Redraw();
-        if (_pendingTrajectory is not null) { var p = _pendingTrajectory; _pendingTrajectory = null; RenderTrajectory(p); }
+        if (_trajectory is not null) RenderTrajectory(_trajectory); // render with now-correct coordinates
     }
 
     // Physical px → DIP for drawing.
@@ -151,7 +159,7 @@ public partial class OverlayWindow : Window
 
     private void Redraw()
     {
-        if (_steps is null || !IsLoaded) return;
+        if (_steps is null || !_coordsReady) return;
         Surface.Children.Clear();
         if (_liveTrace is not null) Surface.Children.Insert(0, _liveTrace); // keep live trace across redraws
         if (_steps.Count == 0) return;

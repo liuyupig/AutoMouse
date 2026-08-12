@@ -53,6 +53,15 @@ public partial class MainWindow : FluentWindow
             _vm.ViewTrajectoryCommand.Execute(op);
     }
 
+    // 属性面板编辑（X/Y/宽/高/延迟/运动…）离开字段时，把改动自动写回该 step 所属操作的文件。
+    // DataContext 是面板当前显示的 ActionStep；用 OwnerOf 找它真正所属的 operation（可能与
+    // SelectedOperation 不同——用户点了别的操作卡片时，属性面板的 step 未必属于当前选中操作）。
+    private void StepProps_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is Core.ActionStep step)
+            _vm.AutoSaveEditedOperation(_vm.OwnerOf(step));
+    }
+
     // Switching tabs (e.g. Play → Record) counts as a focus change: hide the overlay.
     // SelectionChanged bubbles up from inner Selectors (ComboBox in the property panel, DataGrid on
     // the record page) — ignore those so changing a dropdown doesn't accidentally toggle the overlay.

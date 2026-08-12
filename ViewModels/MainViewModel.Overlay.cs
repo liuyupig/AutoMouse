@@ -31,5 +31,7 @@ public partial class MainViewModel
     {
         var steps = SelectedOperation?.Steps;
         if (steps is not null && index >= 0 && index < steps.Count) steps[index] = steps[index];
+        // 松手即落盘：拖拽改了锚点大小/位置（OverlayWindow.OnMouseUp 触发本回调），写回该操作文件。
+        AutoSaveEditedOperation(SelectedOperation);
     }
 }
