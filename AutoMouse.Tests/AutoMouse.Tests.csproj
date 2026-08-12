@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <UseWPF>true</UseWPF>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +17,9 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <!-- UseWPF switches to the WindowsDesktop SDK whose implicit-usings list omits System.IO.
+         Re-add it so the existing tests that relied on the implicit import keep compiling. -->
+    <Using Include="System.IO" />
   </ItemGroup>
 
   <ItemGroup>

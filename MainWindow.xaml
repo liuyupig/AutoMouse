@@ -6,7 +6,8 @@
         xmlns:vm="clr-namespace:AutoMouse.ViewModels"
         xmlns:converters="clr-namespace:AutoMouse.Converters"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-        Title="AutoMouse — 鼠标自动化" Height="600" Width="980"
+        xmlns:loc="clr-namespace:AutoMouse.Localization"
+        Title="{loc:Localize app.title}" Height="600" Width="980"
         ExtendsContentIntoTitleBar="True"
         WindowBackdropType="Mica"
         WindowCornerPreference="Round"
@@ -236,7 +237,7 @@
     </ui:FluentWindow.Resources>
 
     <DockPanel>
-        <ui:TitleBar Title="AutoMouse — 鼠标自动化" DockPanel.Dock="Top">
+        <ui:TitleBar Title="{loc:Localize app.title}" DockPanel.Dock="Top">
             <ui:TitleBar.Icon><ui:ImageIcon /></ui:TitleBar.Icon>
         </ui:TitleBar>
 

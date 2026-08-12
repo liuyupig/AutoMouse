@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Threading;
 using System.Windows;
 using AutoMouse.Localization;
@@ -15,7 +16,8 @@ public partial class App : Application
         svc.ReloadExternal();
         var lang = AppSettingsStore.Load().Language;
         svc.SetCulture(lang);
-        Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(lang);
+        Thread.CurrentThread.CurrentUICulture = new CultureInfo(lang);
+        CultureInfo.DefaultThreadCurrentUICulture = Thread.CurrentThread.CurrentUICulture;
         base.OnStartup(e);
     }
 }
