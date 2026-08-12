@@ -111,7 +111,11 @@ public class ExternalPackTests
             svc.SetCulture("test");
             Assert.Equal("TEST-IDLE", svc["status.idle"]);
         }
-        finally { AppSettingsStore_AppDataRoot_Reset(); }
+        finally
+        {
+            AppSettingsStore_AppDataRoot_Reset();
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
@@ -131,7 +135,11 @@ public class ExternalPackTests
             svc.SetCulture("tlh");
             Assert.Equal("Qo'", svc["status.idle"]);
         }
-        finally { AppSettingsStore_AppDataRoot_Reset(); }
+        finally
+        {
+            AppSettingsStore_AppDataRoot_Reset();
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
@@ -146,7 +154,11 @@ public class ExternalPackTests
             svc.Initialize();
             Assert.False(svc.ImportLanguage(src));
         }
-        finally { AppSettingsStore_AppDataRoot_Reset(); }
+        finally
+        {
+            AppSettingsStore_AppDataRoot_Reset();
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
@@ -159,7 +171,7 @@ public class ExternalPackTests
             svc.Initialize();
             svc.ExportTemplate(dest);
             var pack = JsonSerializer.Deserialize<LanguagePack>(File.ReadAllText(dest))!;
-            Assert.Equal("en", pack.Culture);
+            Assert.Equal("", pack.Culture);
             Assert.True(pack.Keys.Count > 30);
             Assert.All(pack.Keys, kv => Assert.Equal("", kv.Value));
         }
@@ -196,7 +208,11 @@ public class ExternalPackTests
             Assert.NotEqual("status.pausedHint", svc["status.pausedHint"]);   // not the key
             Assert.Equal(enPausedHint, svc["status.pausedHint"]);             // but the en value
         }
-        finally { AppSettingsStore_AppDataRoot_Reset(); }
+        finally
+        {
+            AppSettingsStore_AppDataRoot_Reset();
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     private static void AppSettingsStore_AppDataRoot_Reset()

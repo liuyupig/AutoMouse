@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -100,7 +99,8 @@ public sealed class LocalizationService : INotifyPropertyChanged
         // ensure current culture still valid; if its pack got replaced it stays (id unchanged)
     }
 
-    /// <summary>Validate + copy to langs/{culture}.json + reload. Returns false on invalid file.</summary>
+    /// <summary>Validate + copy to langs/{culture}.json, then merge directly into _packs.
+    /// Returns false on invalid file (missing culture, empty keys, or parse failure).</summary>
     public bool ImportLanguage(string sourcePath)
     {
         try
@@ -116,20 +116,23 @@ public sealed class LocalizationService : INotifyPropertyChanged
         catch { return false; }
     }
 
-    /// <summary>Write a translation template: the en pack with all values blanked (keys preserved).
-    /// Culture/DisplayName are kept from the en pack so the file is a valid, self-identifying starting
-    /// point a translator copies and overwrites.</summary>
+    /// <summary>Write a translation template: the en pack's keys with all values blanked.
+    /// Culture/DisplayName are left empty on purpose — a non-empty culture here would risk
+    /// overwriting the built-in en fallback pack if a translator imported the template unedited.
+    /// ImportLanguage rejects an empty culture, forcing the translator to fill in their own.</summary>
     public void ExportTemplate(string destPath)
     {
         if (!_packs.TryGetValue(FallbackCulture, out var en))
             throw new InvalidOperationException("English pack missing.");
         var tpl = new LanguagePack
         {
-            Culture = en.Culture,
-            DisplayName = en.DisplayName,
+            Culture = "",
+            DisplayName = "",
             Keys = en.Keys.ToDictionary(k => k.Key, _ => "")
         };
-        Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+        var dir = Path.GetDirectoryName(destPath);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
         File.WriteAllText(destPath, JsonSerializer.Serialize(tpl, new JsonSerializerOptions { WriteIndented = true }));
     }
 
