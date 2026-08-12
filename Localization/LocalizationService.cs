@@ -11,7 +11,8 @@ namespace AutoMouse.Localization;
 
 /// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus (Task 3)
 /// external packs from %AppData%/AutoMouse/langs. Lookups fall back to "en" then to the key itself.
-/// Raises PropertyChanged("Item") on SetCulture so LocalizeExtension can re-write bound targets.</summary>
+/// Raises PropertyChanged("Item") on SetCulture so LocalizeExtension can re-write bound targets.
+/// UI-thread affinity: not thread-safe; call SetCulture/lookups from the UI thread (WPF single-thread model).</summary>
 public sealed class LocalizationService : INotifyPropertyChanged
 {
     public const string FallbackCulture = "en";

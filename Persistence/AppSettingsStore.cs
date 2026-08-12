@@ -7,6 +7,7 @@ namespace AutoMouse.Persistence;
 public sealed class AppSettings
 {
     public string DefaultSaveFolder { get; set; } = "";
+    public string Language { get; set; } = "en";
 }
 
 /// <summary>Persists app settings (default save folder) at a fixed app-data location.</summary>
@@ -28,12 +29,18 @@ public static class AppSettingsStore
     public static AppSettings Load()
     {
         Directory.CreateDirectory(AppDataRoot);
-        if (!File.Exists(FilePath)) { var def = new AppSettings { DefaultSaveFolder = DefaultScriptsFolder }; Save(def); return def; }
+        if (!File.Exists(FilePath))
+        {
+            var def = new AppSettings { DefaultSaveFolder = DefaultScriptsFolder };
+            Save(def);
+            return def;
+        }
         try
         {
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath));
-            if (s is null || string.IsNullOrWhiteSpace(s.DefaultSaveFolder))
-                return new AppSettings { DefaultSaveFolder = DefaultScriptsFolder };
+            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath))
+                    ?? new AppSettings();
+            if (string.IsNullOrWhiteSpace(s.DefaultSaveFolder)) s.DefaultSaveFolder = DefaultScriptsFolder;
+            if (string.IsNullOrWhiteSpace(s.Language)) s.Language = "en";
             return s;
         }
         catch { return new AppSettings { DefaultSaveFolder = DefaultScriptsFolder }; }
