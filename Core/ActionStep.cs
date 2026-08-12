@@ -58,4 +58,19 @@ public sealed record ActionStep
         DelayMaxMs = delayMaxMs;
         MoveMode = moveMode;
     }
+
+    /// <summary>播放/预览落点：目标框(Width/Height &gt; 0)内随机一点；无框则精确点 (X,Y)。
+    /// MacroPlayer 实际播放与 PlaybackPath 预览共用此逻辑，避免两者各维护一套而漂移
+    /// （曾导致预览恒取左上角 (X,Y)、与播放的框内随机落点不一致）。</summary>
+    public IntPoint LandingPoint(Random rng) => LandingIn(X, Y, Width, Height, rng);
+
+    /// <summary>拖拽终点落点：DragEnd 框内随机一点；无框则精确 (DragEndX,DragEndY)（缺省回退到起点）。</summary>
+    public IntPoint DragEndLandingPoint(Random rng) =>
+        LandingIn(DragEndX ?? X, DragEndY ?? Y, DragEndWidth, DragEndHeight, rng);
+
+    private static IntPoint LandingIn(int x, int y, int? w, int? h, Random rng)
+    {
+        int ww = w ?? 0, hh = h ?? 0;
+        return (ww > 0 && hh > 0) ? new IntRect(x, y, ww, hh).RandomPoint(rng) : new IntPoint(x, y);
+    }
 }

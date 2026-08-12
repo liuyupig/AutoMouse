@@ -84,9 +84,8 @@ public sealed class MacroPlayer
     private async Task PlayDragAsync(ActionStep step, CancellationToken ct)
     {
         var mode = step.MoveMode ?? MoveMode.Human;
-        var start = SampleLanding(step.X, step.Y, step.Width, step.Height);
-        var end = SampleLanding(step.DragEndX ?? step.X, step.DragEndY ?? step.Y,
-                                 step.DragEndWidth, step.DragEndHeight);
+        var start = step.LandingPoint(_rng);
+        var end = step.DragEndLandingPoint(_rng);
         await WalkPathAsync(start, mode, ct);
         _executor.SendButtonDown(MouseButton.Left);
         await WalkPathAsync(end, mode, ct);
@@ -96,7 +95,7 @@ public sealed class MacroPlayer
 
     private async Task MoveToLandingAsync(ActionStep step, CancellationToken ct)
     {
-        var landing = SampleLanding(step.X, step.Y, step.Width, step.Height);
+        var landing = step.LandingPoint(_rng);
         await WalkPathAsync(landing, step.MoveMode ?? MoveMode.Human, ct);
         _lastPoint = landing;
     }
@@ -119,13 +118,6 @@ public sealed class MacroPlayer
         }
         _executor.MoveTo(to.X, to.Y); // guarantee exact endpoint
         _lastPoint = to;
-    }
-
-    private IntPoint SampleLanding(int x, int y, int? w, int? h)
-    {
-        int width = w ?? 0, height = h ?? 0;
-        if (width <= 0 || height <= 0) return new IntPoint(x, y);
-        return new IntRect(x, y, width, height).RandomPoint(_rng);
     }
 
     private static double Distance(IntPoint a, IntPoint b)

@@ -62,4 +62,36 @@ public class PlaybackPathTests
         Assert.Equal(0, path[0].X);
         Assert.Equal(500, path[^1].X);
     }
+
+    /// <summary>报告的 bug：有目标框(Width/Height)时预览轨迹只掉到框左上角 (X,Y)。修后应在框内分散落点。
+    /// 预览/播放共用 ActionStep.LandingPoint，避免两套落点逻辑漂移。</summary>
+    [Fact]
+    public void Rect_Target_Lands_Inside_Rect_Not_Stuck_At_TopLeft()
+    {
+        var step = new ActionStep(ActionType.LeftClick, 100, 200, MouseButton.Left, null, null, null, 0,
+                                  width: 50, height: 60);
+        var seen = new HashSet<string>();
+        var rng = new Random(123);
+        for (int i = 0; i < 60; i++)
+        {
+            var p = Assert.Single(PlaybackPath.Generate(new[] { step }, rng));
+            Assert.InRange(p.X, 100, 150); // 框 X 跨度 [100,150] 内
+            Assert.InRange(p.Y, 200, 260); // 框 Y 跨度 [200,260] 内
+            seen.Add(p.X + "," + p.Y);
+        }
+        // 框内随机 ⇒ 多个不同落点；恒为左上角 (100,200) 时 seen.Count==1，断言失败。
+        Assert.True(seen.Count > 5, $"expected spread landings inside rect, got {seen.Count} distinct");
+    }
+
+    /// <summary>多步路径：末点应落在最后一个步的目标框内（而非其左上角）。</summary>
+    [Fact]
+    public void Rect_Target_MultiStep_Ends_Inside_Last_Rect()
+    {
+        var s1 = new ActionStep(ActionType.LeftClick, 100, 100, MouseButton.Left, null, null, null, 0, width: 40, height: 40);
+        var s2 = new ActionStep(ActionType.LeftClick, 500, 500, MouseButton.Left, null, null, null, 0, width: 40, height: 40);
+        var path = PlaybackPath.Generate(new[] { s1, s2 }, new Random(7));
+        Assert.NotEmpty(path);
+        Assert.InRange(path[^1].X, 500, 540); // s2 框内
+        Assert.InRange(path[^1].Y, 500, 540);
+    }
 }

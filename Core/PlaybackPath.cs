@@ -11,7 +11,7 @@ public static class PlaybackPath
         foreach (var s in steps)
         {
             if (s.Type == ActionType.Wait) continue;
-            var to = new IntPoint(s.X, s.Y);
+            var to = s.LandingPoint(rng); // 与 MacroPlayer 同一落点逻辑：框内随机/无框精确点，不再恒取左上角
             if (prev is { } from)
             {
                 var seg = s.MoveMode == MoveMode.Straight
