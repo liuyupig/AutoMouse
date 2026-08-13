@@ -77,10 +77,13 @@ public class LocalizeExtensionTests
         });
     }
 
-    /// <summary>MultiBinding path: {loc:Localize op.nodeCount, Arg0={Binding Count}} formats the
-    /// template with the bound count, and reformats live when the language changes.</summary>
+    /// <summary>Arg-formatted keys (op.nodeCount) use an explicit MultiBinding + LocalizeConverter in
+    /// XAML — a MarkupExtension CLR property cannot receive a {Binding}, so the arg path can't live
+    /// inside {loc:Localize}. This is the exact XAML construct, applied via BindingOperations: the
+    /// template (values[0], bound to the service indexer) formats with the bound count and reformats
+    /// live when the language changes.</summary>
     [Fact]
-    public void Arg_Binding_Formats_And_Hot_Switches()
+    public void MultiBinding_Formats_And_Hot_Switches()
     {
         RunOnDispatcherThread(() =>
         {
@@ -88,11 +91,10 @@ public class LocalizeExtensionTests
             ResetCultureToEn();
             var src = new CountSource { Count = 7 };
             var host = new HostObject();
-            var ext = new LocalizeExtension("op.nodeCount")
-            {
-                Arg0 = new Binding(nameof(CountSource.Count)) { Source = src },
-            };
-            BindingOperations.SetBinding(host, HostObject.ValueProperty, ext.BuildBinding());
+            var multi = new MultiBinding { Converter = LocalizeConverter.Instance, ConverterParameter = "op.nodeCount" };
+            multi.Bindings.Add(new Binding("[op.nodeCount]") { Source = LocalizationService.Instance });
+            multi.Bindings.Add(new Binding(nameof(CountSource.Count)) { Source = src });
+            BindingOperations.SetBinding(host, HostObject.ValueProperty, multi);
             DrainDispatcher();
             Assert.Equal("7 nodes", host.Value);
 
@@ -107,7 +109,7 @@ public class LocalizeExtensionTests
     /// <summary>When the arg source changes, the converter reformats (stays in sync with the data,
     /// not just the language).</summary>
     [Fact]
-    public void Arg_Binding_Reformats_When_Source_Changes()
+    public void MultiBinding_Reformats_When_Source_Changes()
     {
         RunOnDispatcherThread(() =>
         {
@@ -115,11 +117,10 @@ public class LocalizeExtensionTests
             ResetCultureToEn();
             var src = new CountSource { Count = 3 };
             var host = new HostObject();
-            var ext = new LocalizeExtension("op.nodeCount")
-            {
-                Arg0 = new Binding(nameof(CountSource.Count)) { Source = src },
-            };
-            BindingOperations.SetBinding(host, HostObject.ValueProperty, ext.BuildBinding());
+            var multi = new MultiBinding { Converter = LocalizeConverter.Instance, ConverterParameter = "op.nodeCount" };
+            multi.Bindings.Add(new Binding("[op.nodeCount]") { Source = LocalizationService.Instance });
+            multi.Bindings.Add(new Binding(nameof(CountSource.Count)) { Source = src });
+            BindingOperations.SetBinding(host, HostObject.ValueProperty, multi);
             DrainDispatcher();
             Assert.Equal("3 nodes", host.Value);
 
