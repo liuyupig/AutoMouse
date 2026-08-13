@@ -11,7 +11,9 @@ namespace AutoMouse.Localization;
 
 /// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus (Task 3)
 /// external packs from %AppData%/AutoMouse/langs. Lookups fall back to "en" then to the key itself.
-/// Raises PropertyChanged("Item") on SetCulture so LocalizeExtension can re-write bound targets.
+/// Raises PropertyChanged("Item[]") on SetCulture — the WPF sentinel that refreshes every [key]
+/// indexer binding, so all {loc:Localize} targets re-resolve. Works in Style setters and DataTemplates
+/// because LocalizeExtension returns bindings (applied per element), not captured targets.
 /// UI-thread affinity: not thread-safe; call SetCulture/lookups from the UI thread (WPF single-thread model).</summary>
 public sealed class LocalizationService : INotifyPropertyChanged
 {
@@ -68,7 +70,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
         if (id == _current) return;
         _current = id;
         OnPropertyChanged(nameof(CurrentCulture));
-        OnPropertyChanged("Item");   // tells LocalizeExtension to re-resolve every bound key
+        OnPropertyChanged("Item[]");   // WPF sentinel: refresh every [key] indexer binding → all {loc:Localize} re-resolve
     }
 
     private bool Resolve(string culture, string key, out string? value)

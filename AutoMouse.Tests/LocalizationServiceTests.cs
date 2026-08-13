@@ -53,13 +53,16 @@ public class LocalizationServiceTests
     }
 
     [Fact]
-    public void SetCulture_Raises_PropertyChanged_For_Item()
+    public void SetCulture_Raises_Indexer_Refresh_And_CurrentCulture()
     {
         var svc = NewService();
-        string? hit = null;
-        ((INotifyPropertyChanged)svc).PropertyChanged += (_, e) => hit = e.PropertyName;
+        var names = new List<string?>();
+        ((INotifyPropertyChanged)svc).PropertyChanged += (_, e) => names.Add(e.PropertyName);
         svc.SetCulture("zh-CN");
-        Assert.Equal("Item", hit);
+        // "Item[]" is the WPF sentinel that refreshes every [key] indexer binding — the hook
+        // LocalizeExtension relies on for hot-switching. CurrentCulture is for direct bindings.
+        Assert.Contains("Item[]", names);
+        Assert.Contains(nameof(LocalizationService.CurrentCulture), names);
     }
 
     [Fact]

@@ -1,33 +1,26 @@
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Windows;
-using System.Windows.Markup;
+using System.Windows.Data;
 using System.Windows.Threading;
 using AutoMouse.Localization;
 using Xunit;
 
 namespace AutoMouse.Tests;
 
-/// <summary>Task 5: verifies the {loc:Localize} hot-switch *mechanism* without rendering a real
-/// WPF-UI TitleBar. We build a LocalizeExtension, drive it through the same IProvideValueTarget
-/// contract the XAML compiler uses at markup-compile time, and prove:
-///   (1) ProvideValue returns the resolved English value for the key,
-///   (2) the extension subscribes to LocalizationService.PropertyChanged,
-///   (3) on SetCulture the target DependencyObject's bound property is re-written to the new value.
+/// <summary>Verifies {loc:Localize} returns a binding that resolves the localized value and
+/// hot-switches when SetCulture raises PropertyChanged("Item[]"). We build the binding and apply it
+/// to a host DependencyObject via BindingOperations (mirroring what the XAML loader does), then
+/// assert initial resolution + live update on switch — and that the same mechanism covers the
+/// {loc:Localize key, Arg0={Binding}} MultiBinding path (op.nodeCount).
 ///
-/// The WPF-UI TitleBar.Title live-render check is deferred to T10 manual verification — here we
-/// only prove the subscription + Dispatcher write-back fires for a standard DP, which is the
-/// mechanism TitleBar relies on. (If T10 reveals TitleBar.Title does not re-read from the markup
-/// value, the brief's fallback — indexer binding {Binding [app.title], Source=...} or imperative
-/// Title set in a language-change handler — applies; that decision lives in T10.)
-///
-/// We use a custom DependencyObject subclass (not FrameworkElement) so no STA thread / InputManager
-/// is required. Each test creates the DO and drives the Dispatcher frame on the test thread, which
-/// lets BeginInvoke write-backs run synchronously without Xunit.StaFact (xUnit v3 migration would be
-/// out of scope for T5).</summary>
+/// A custom DependencyObject (not FrameworkElement) needs no InputManager; we drive it on an
+/// STA thread that owns a Dispatcher and pump frames so async binding updates land before asserts
+/// (no need for xUnit.StaFact — xUnit v3 migration is out of scope).</summary>
 public class LocalizeExtensionTests
 {
     /// <summary>Minimal host: a DependencyObject owning a single string dependency property.
-    /// LocalizeExtension holds a WeakReference to this and writes its DP on language change.</summary>
+    /// BindingOperations.SetBinding attaches the LocalizeExtension binding here.</summary>
     private sealed class HostObject : DependencyObject
     {
         public static readonly DependencyProperty ValueProperty =
@@ -36,140 +29,114 @@ public class LocalizeExtensionTests
         public string Value { get => (string)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
     }
 
-    /// <summary>Fake IServiceProvider + IProvideValueTarget: hands the extension a target DO and DP,
-    /// mirroring what the WPF markup compiler supplies when {loc:Localize} is set on a property.</summary>
-    private sealed class ValueProvider : IServiceProvider, IProvideValueTarget
+    /// <summary>INPC source exposing a Count, to feed {loc:Localize op.nodeCount, Arg0={Binding Count}}.</summary>
+    private sealed class CountSource : INotifyPropertyChanged
     {
-        private readonly object _targetObject;
-        private readonly object _targetProperty;
-        public ValueProvider(object targetObject, object targetProperty)
-        { _targetObject = targetObject; _targetProperty = targetProperty; }
-
-        public object? GetService(Type serviceType)
-            => serviceType == typeof(IProvideValueTarget) ? this : null;
-
-        public object TargetObject => _targetObject;
-        public object TargetProperty => _targetProperty;
+        private int _count;
+        public int Count { get => _count; set { _count = value; Pc(nameof(Count)); } }
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void Pc(string n) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(n));
     }
 
-    /// <summary>Initial ProvideValue must return the en value of the key, and register the target.</summary>
+    /// <summary>Single-key binding resolves the built-in English value for the key.</summary>
     [Fact]
-    public void ProvideValue_Returns_Resolved_English_Value()
-    {
-        RunOnDispatcherThread(() =>
-        {
-            EnsureServiceInitialized();
-            var host = new HostObject();
-            var ext = new LocalizeExtension("app.title");
-            var value = ext.ProvideValue(new ValueProvider(host, HostObject.ValueProperty));
-            Assert.Equal("AutoMouse — Mouse Automation", value);
-        });
-    }
-
-    /// <summary>When no target/property is supplied (e.g. inside a shared template where the
-    /// IProvideValueTarget.TargetObject is a ContentPresenter), ProvideValue still returns the
-    /// resolved value — it just skips the write-back subscription. Verify the no-subscribe path.</summary>
-    [Fact]
-    public void ProvideValue_Without_Target_Still_Resolves()
-    {
-        RunOnDispatcherThread(() =>
-        {
-            EnsureServiceInitialized();
-            var ext = new LocalizeExtension("app.title");
-            var value = ext.ProvideValue(new EmptyProvider());
-            Assert.Equal("AutoMouse — Mouse Automation", value);
-        });
-    }
-
-    /// <summary>Core mechanism proof: after SetCulture, the target DP is re-written to the new
-    /// culture's value. The extension schedules the write-back via Dispatcher.BeginInvoke; we pump
-    /// the Dispatcher frame so the queued delegate runs before assertions.</summary>
-    [Fact]
-    public void SetCulture_Rewrites_Target_DependencyProperty()
+    public void Single_Key_Binding_Resolves_English_Value()
     {
         RunOnDispatcherThread(() =>
         {
             EnsureServiceInitialized();
             ResetCultureToEn();
-
             var host = new HostObject();
-            var ext = new LocalizeExtension("app.title");
-            var initial = ext.ProvideValue(new ValueProvider(host, HostObject.ValueProperty));
-            Assert.Equal("AutoMouse — Mouse Automation", initial);
-
-            // Mirror what WPF does with ProvideValue's return: assign it to the host DP so we can
-            // observe the language-change distinctly.
-            host.Value = (string)initial!;
-
-            // Switch language → service raises PropertyChanged("Item") → handler queues BeginInvoke.
-            LocalizationService.Instance.SetCulture("zh-CN");
-
-            // Drain queued DispatcherOperations so the write-back runs before we assert.
+            var binding = new LocalizeExtension("app.title").BuildBinding();
+            BindingOperations.SetBinding(host, HostObject.ValueProperty, binding);
             DrainDispatcher();
+            Assert.Equal("AutoMouse — Mouse Automation", host.Value);
+        });
+    }
 
-            Assert.Equal(LocalizationService.Instance["app.title"], host.Value);
+    /// <summary>Core hot-switch proof: after SetCulture, the bound value updates to the new culture.
+    /// This is what makes the whole UI switch live — the same binding WPF applies in XAML.</summary>
+    [Fact]
+    public void Single_Key_Binding_Hot_Switches_On_SetCulture()
+    {
+        RunOnDispatcherThread(() =>
+        {
+            EnsureServiceInitialized();
+            ResetCultureToEn();
+            var host = new HostObject();
+            BindingOperations.SetBinding(host, HostObject.ValueProperty,
+                new LocalizeExtension("app.title").BuildBinding());
+            DrainDispatcher();
+            Assert.Contains("Mouse Automation", host.Value);
+
+            LocalizationService.Instance.SetCulture("zh-CN");
+            DrainDispatcher();
             Assert.Contains("鼠标自动化", host.Value);
 
             ResetCultureToEn();
         });
     }
 
-    /// <summary>SetCulture to the SAME culture is a no-op (Service early-returns), so the handler
-    /// does not fire and the target value stays as-is. Guards against spurious re-writes.</summary>
+    /// <summary>MultiBinding path: {loc:Localize op.nodeCount, Arg0={Binding Count}} formats the
+    /// template with the bound count, and reformats live when the language changes.</summary>
     [Fact]
-    public void SetCulture_Same_Culture_Does_Not_Rewrite()
+    public void Arg_Binding_Formats_And_Hot_Switches()
     {
         RunOnDispatcherThread(() =>
         {
             EnsureServiceInitialized();
             ResetCultureToEn();
-
-            var host = new HostObject { Value = "SENTINEL" };
-            var ext = new LocalizeExtension("app.title");
-            ext.ProvideValue(new ValueProvider(host, HostObject.ValueProperty));
-
-            LocalizationService.Instance.SetCulture("en");   // same as current → no event
+            var src = new CountSource { Count = 7 };
+            var host = new HostObject();
+            var ext = new LocalizeExtension("op.nodeCount")
+            {
+                Arg0 = new Binding(nameof(CountSource.Count)) { Source = src },
+            };
+            BindingOperations.SetBinding(host, HostObject.ValueProperty, ext.BuildBinding());
             DrainDispatcher();
+            Assert.Equal("7 nodes", host.Value);
 
-            Assert.Equal("SENTINEL", host.Value);
+            LocalizationService.Instance.SetCulture("zh-CN");
+            DrainDispatcher();
+            Assert.Equal("7 个节点", host.Value);
+
+            ResetCultureToEn();
         });
     }
 
-    /// <summary>SetCulture raises BOTH PropertyChanged("CurrentCulture") and PropertyChanged("Item").
-    /// The extension's handler must filter on "Item" only. We prove SetCulture raises both names so
-    /// the filter branch is reachable; the rewrite test above proves only "Item" causes a write.</summary>
+    /// <summary>When the arg source changes, the converter reformats (stays in sync with the data,
+    /// not just the language).</summary>
     [Fact]
-    public void SetCulture_Raises_Both_CurrentCulture_And_Item_Notifications()
+    public void Arg_Binding_Reformats_When_Source_Changes()
     {
-        EnsureServiceInitialized();
-        ResetCultureToEn();
-
-        var seenCurrentCulture = false;
-        var seenItem = false;
-        PropertyChangedEventHandler handler = (_, e) =>
+        RunOnDispatcherThread(() =>
         {
-            if (e.PropertyName == nameof(LocalizationService.CurrentCulture)) seenCurrentCulture = true;
-            else if (e.PropertyName == "Item") seenItem = true;
-        };
-        LocalizationService.Instance.PropertyChanged += handler;
-        try { LocalizationService.Instance.SetCulture("zh-CN"); }
-        finally { LocalizationService.Instance.PropertyChanged -= handler; }
-        ResetCultureToEn();
+            EnsureServiceInitialized();
+            ResetCultureToEn();
+            var src = new CountSource { Count = 3 };
+            var host = new HostObject();
+            var ext = new LocalizeExtension("op.nodeCount")
+            {
+                Arg0 = new Binding(nameof(CountSource.Count)) { Source = src },
+            };
+            BindingOperations.SetBinding(host, HostObject.ValueProperty, ext.BuildBinding());
+            DrainDispatcher();
+            Assert.Equal("3 nodes", host.Value);
 
-        Assert.True(seenCurrentCulture, "SetCulture must raise PropertyChanged(\"CurrentCulture\").");
-        Assert.True(seenItem, "SetCulture must raise PropertyChanged(\"Item\").");
+            src.Count = 12;
+            DrainDispatcher();
+            Assert.Equal("12 nodes", host.Value);
+
+            ResetCultureToEn();
+        });
     }
 
     // ---------- helpers ----------
 
-    /// <summary>LocalizationService is a singleton initialized once per process; Initialize() is
-    /// idempotent (clears + reloads embedded packs) so we call it from each test regardless of
-    /// ordering (xUnit does not guarantee class construction order).</summary>
-    private static void EnsureServiceInitialized()
-        => LocalizationService.Instance.Initialize();
+    private static void EnsureServiceInitialized() => LocalizationService.Instance.Initialize();
 
-    /// <summary>Singleton carries culture across tests; reset to en via a toggle so the early-return
-    /// guard in SetCulture does not skip when current is already en.</summary>
+    /// <summary>Singleton carries culture across tests; bounce through zh-CN so the early-return guard
+    /// in SetCulture does not skip when current is already en.</summary>
     private static void ResetCultureToEn()
     {
         if (LocalizationService.Instance.CurrentCulture == "en")
@@ -177,17 +144,12 @@ public class LocalizeExtensionTests
         LocalizationService.Instance.SetCulture("en");
     }
 
-    /// <summary>Run the test body on a thread that owns a live Dispatcher and pump it so any
-    /// BeginInvoke queued inside the body can execute synchronously before the body returns.
-    /// The body itself calls DrainDispatcher() at its assert points.</summary>
     private static void RunOnDispatcherThread(Action body)
     {
         Exception? captured = null;
         var thread = new Thread(() =>
         {
-            // Ensure this thread owns a Dispatcher before the body creates DependencyObjects.
             var d = Dispatcher.CurrentDispatcher;
-            // Run the body, then exit the Dispatcher loop so the thread can end.
             var frame = new DispatcherFrame();
             d.BeginInvoke(new Action(() =>
             {
@@ -196,27 +158,19 @@ public class LocalizeExtensionTests
                 finally { frame.Continue = false; }
             }), DispatcherPriority.Normal);
             Dispatcher.PushFrame(frame);
-            // Allow any pending cleanup callbacks to flush.
             DrainDispatcher();
         });
-        thread.SetApartmentState(ApartmentState.STA);   // WPF DependencyObjects need STA affinity
+        thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
         if (captured is not null) throw captured;
     }
 
-    /// <summary>Drain any pending DispatcherOperations at Background or higher so BeginInvoke
-    /// write-backs run before the caller asserts.</summary>
+    /// <summary>Drain pending DispatcherOperations so async binding updates run before asserts.</summary>
     private static void DrainDispatcher()
     {
         var d = Dispatcher.CurrentDispatcher;
-        // Invoke a no-op at the lowest priority that still forces higher-priority queued work to run.
         d.Invoke(new Action(() => { }), DispatcherPriority.Send);
         d.Invoke(new Action(() => { }), DispatcherPriority.ApplicationIdle);
-    }
-
-    private sealed class EmptyProvider : IServiceProvider
-    {
-        public object? GetService(Type serviceType) => null;
     }
 }
