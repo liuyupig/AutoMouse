@@ -16,8 +16,6 @@
     "btn.deleteOp": "🗑 Delete",
     "btn.saveFolder": "📁 Save Folder",
     "btn.showTrajectory": "📍 Show Path",
-    "btn.importLang": "🌐 Import Language…",
-    "btn.exportLang": "📤 Export Template…",
     "lbl.loopCount": "Loops:",
     "lbl.speed": "Speed:",
     "lbl.width": "W:",
@@ -61,15 +59,11 @@
     "status.loaded": "Loaded operation «{0}» ({1} steps)",
     "status.deletedOp": "Deleted operation «{0}»",
     "status.saveFolderSet": "Default save folder set to: {0}",
-    "status.langImported": "Imported language «{0}»",
-    "status.langImportFail": "Invalid language file",
-    "status.langExported": "Template exported to {0}",
     "dialog.scriptFilter": "AutoMouse Script (*.json)|*.json",
     "dialog.confirmDeleteTitle": "Confirm Delete",
     "dialog.confirmDelete": "Delete operation «{0}»?",
     "dialog.missingTitle": "Some scripts missing",
     "dialog.missingBody": "These script files are missing and removed from history:\n{0}",
-    "dialog.folderDesc": "Choose default script save folder",
-    "dialog.importLangFilter": "Language Pack (*.json)|*.json"
+    "dialog.folderDesc": "Choose default script save folder"
   }
 }

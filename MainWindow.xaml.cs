@@ -1,8 +1,6 @@
 using System.Windows;
 using System.Windows.Interop;
-using AutoMouse.Localization;
 using AutoMouse.ViewModels;
-using Microsoft.Win32;
 using Wpf.Ui.Controls;
 
 namespace AutoMouse;
@@ -73,25 +71,5 @@ public partial class MainWindow : FluentWindow
         if (e.Source is not System.Windows.Controls.TabControl) return;
         if (tc.SelectedIndex == 0) _vm.ShowRecordingOverlay(); // Record tab: show current recording
         else _vm.HideTrajectoryOverlay();                      // other tabs: hide
-    }
-
-    // 导入语言包：文件对话框选 .json → VM 校验+复制+合并，下拉框刷新。
-    private void ImportLanguage_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Filter = Loc.T("dialog.importLangFilter") };
-        if (dlg.ShowDialog() == true)
-            _vm.ImportLanguageFrom(dlg.FileName);
-    }
-
-    // 导出翻译模板：英文 key 全部留空，翻译者填值后导入即可成为新语言。
-    private void ExportTemplate_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new SaveFileDialog
-        {
-            Filter = Loc.T("dialog.importLangFilter"),
-            FileName = "my-language.json",
-        };
-        if (dlg.ShowDialog() == true)
-            _vm.ExportTemplateTo(dlg.FileName);
     }
 }

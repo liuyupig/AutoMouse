@@ -1,14 +1,14 @@
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using AutoMouse.Localization;
 using AutoMouse.Persistence;
 
 namespace AutoMouse.ViewModels;
 
-/// <summary>语言切换：暴露可用语言与当前语言给播放页下拉框，处理导入/导出语言包。
-/// CurrentCulture 双向绑定下拉框——切换即落盘 AppSettings.Language，SetCulture raise "Item[]"
-/// 会让全部 {loc:Localize} 绑定即时刷新。</summary>
+/// <summary>语言切换：把内置语言包 + %AppData%/AutoMouse/langs/ 下自动检测到的外部语言包
+/// 暴露给标题栏下拉框。CurrentCulture 双向绑定——切换即落盘 AppSettings.Language，SetCulture
+/// raise "Item[]" 会让全部 {loc:Localize} 绑定即时刷新。导入/导出 UI 已移除：要新增语言，
+/// 直接把符合 LanguagePack schema 的 .json 放进 langs/，下次启动 ReloadExternal 自动列出。</summary>
 public partial class MainViewModel
 {
     /// <summary>下拉框数据源：把 service 的元组列表投影成可被 WPF 绑定的 record。</summary>
@@ -33,22 +33,5 @@ public partial class MainViewModel
             AppSettingsStore.Save(settings);
             OnPropertyChanged(nameof(CurrentCulture));
         }
-    }
-
-    /// <summary>导入语言包：校验 + 复制到 langs/ + 合并。刷新下拉框并提示结果。</summary>
-    internal void ImportLanguageFrom(string path)
-    {
-        if (LocalizationService.Instance.ImportLanguage(path))
-            Status = Loc.T("status.langImported", Path.GetFileNameWithoutExtension(path));
-        else
-            Status = Loc.T("status.langImportFail");
-        OnPropertyChanged(nameof(AvailableCultures));
-    }
-
-    /// <summary>导出英文 key 空值模板到指定路径，供翻译。</summary>
-    internal void ExportTemplateTo(string path)
-    {
-        LocalizationService.Instance.ExportTemplate(path);
-        Status = Loc.T("status.langExported", path);
     }
 }

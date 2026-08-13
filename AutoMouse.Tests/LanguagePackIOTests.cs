@@ -24,7 +24,7 @@ public class LanguagePackIOTests
         var pack = JsonSerializer.Deserialize<LanguagePack>(s!)!;
         Assert.Equal("en", pack.Culture);
         Assert.Equal("English", pack.DisplayName);
-        Assert.True(pack.Keys.Count >= 69);
+        Assert.True(pack.Keys.Count >= 63);
         Assert.Contains("status.idle", pack.Keys.Keys);
     }
 

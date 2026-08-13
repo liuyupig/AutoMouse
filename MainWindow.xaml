@@ -239,6 +239,15 @@
     <DockPanel>
         <ui:TitleBar Title="{loc:Localize app.title}" DockPanel.Dock="Top">
             <ui:TitleBar.Icon><ui:ImageIcon /></ui:TitleBar.Icon>
+            <!-- 语言切换：放在 TrailingContent(标题栏右侧、最小化按钮左边)。
+                 AvailableCultures 自动列出内置语言包 + langs/ 下检测到的外部语言包。 -->
+            <ui:TitleBar.TrailingContent>
+                <ComboBox Width="120" Margin="0,0,6,0" VerticalAlignment="Center"
+                          ItemsSource="{Binding AvailableCultures}"
+                          DisplayMemberPath="DisplayName"
+                          SelectedValuePath="Culture"
+                          SelectedValue="{Binding CurrentCulture, Mode=TwoWay}"/>
+            </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
 
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource ControlFillColorDefaultBrush}" Padding="14,6">
@@ -307,16 +316,6 @@
                             <ui:Button Style="{StaticResource PlayStopButtonStyle}"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="{loc:Localize btn.deleteOp}" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.saveFolder}" Command="{Binding ChooseSaveFolderCommand}"/>
-                            <TextBlock Text="🌐" VerticalAlignment="Center" Margin="20,0,6,0"/>
-                            <ComboBox Width="120"
-                                      ItemsSource="{Binding AvailableCultures}"
-                                      DisplayMemberPath="DisplayName"
-                                      SelectedValuePath="Culture"
-                                      SelectedValue="{Binding CurrentCulture, Mode=TwoWay}"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
-                                       Content="{loc:Localize btn.importLang}" Click="ImportLanguage_Click" Margin="6,0,0,0"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
-                                       Content="{loc:Localize btn.exportLang}" Click="ExportTemplate_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{loc:Localize lbl.loopCount}" Style="{StaticResource FieldLabel}"/>

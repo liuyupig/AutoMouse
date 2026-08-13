@@ -16,8 +16,6 @@
     "btn.deleteOp": "🗑 删除操作",
     "btn.saveFolder": "📁 保存位置",
     "btn.showTrajectory": "📍 显示轨迹",
-    "btn.importLang": "🌐 导入语言…",
-    "btn.exportLang": "📤 导出模板…",
     "lbl.loopCount": "循环次数:",
     "lbl.speed": "倍速:",
     "lbl.width": "宽:",
@@ -61,15 +59,11 @@
     "status.loaded": "已加载操作「{0}」（{1} 步）",
     "status.deletedOp": "已删除操作「{0}」",
     "status.saveFolderSet": "默认保存位置已设为：{0}",
-    "status.langImported": "已导入语言「{0}」",
-    "status.langImportFail": "无效的语言文件",
-    "status.langExported": "已导出模板到 {0}",
     "dialog.scriptFilter": "AutoMouse 脚本 (*.json)|*.json",
     "dialog.confirmDeleteTitle": "确认删除",
     "dialog.confirmDelete": "确定删除操作「{0}」？",
     "dialog.missingTitle": "部分脚本缺失",
     "dialog.missingBody": "以下脚本文件缺失，已从历史移除：\n{0}",
-    "dialog.folderDesc": "选择脚本默认保存文件夹",
-    "dialog.importLangFilter": "语言包 (*.json)|*.json"
+    "dialog.folderDesc": "选择脚本默认保存文件夹"
   }
 }
