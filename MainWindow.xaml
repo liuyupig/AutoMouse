@@ -307,6 +307,16 @@
                             <ui:Button Style="{StaticResource PlayStopButtonStyle}"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="{loc:Localize btn.deleteOp}" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.saveFolder}" Command="{Binding ChooseSaveFolderCommand}"/>
+                            <TextBlock Text="🌐" VerticalAlignment="Center" Margin="20,0,6,0"/>
+                            <ComboBox Width="120"
+                                      ItemsSource="{Binding AvailableCultures}"
+                                      DisplayMemberPath="DisplayName"
+                                      SelectedValuePath="Culture"
+                                      SelectedValue="{Binding CurrentCulture, Mode=TwoWay}"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                       Content="{loc:Localize btn.importLang}" Click="ImportLanguage_Click" Margin="6,0,0,0"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
+                                       Content="{loc:Localize btn.exportLang}" Click="ExportTemplate_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{loc:Localize lbl.loopCount}" Style="{StaticResource FieldLabel}"/>
