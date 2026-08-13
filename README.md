@@ -1,39 +1,47 @@
+[中文](README.zh-CN.md) | English
+
+---
+
 # AutoMouse
 
-Windows 鼠标自动化工具：录制一系列鼠标操作并按需回放，支持手动编辑、循环、倍速和全局热键。
+A Windows mouse-automation tool: record a sequence of mouse actions and replay them on demand, with manual editing, looping, speed control, and global hotkeys.
 
-## 运行环境
+## Requirements
 - Windows 10/11
 - .NET 10 SDK
 
-## 构建 & 运行
+## Build & Run
 ```bash
 dotnet build AutoMouse.sln
 dotnet run --project AutoMouse
 ```
 
-## 测试
+## Tests
 ```bash
 dotnet test AutoMouse.Tests
 ```
 
-## 使用
+## Usage
 
-主界面顶部有两条工具栏：**录制/编辑**（录制开关、完成编辑、清空、加等待、删除选中、上移/下移、保存/加载）与**播放**（播放、紧急停止、循环次数、倍速）。下方是步骤表格，可直接编辑每个动作。
+The main window has two toolbars across the top: **Record/Edit** (record toggle, finish edit, clear, add wait, delete selected, move up/down, save/load) and **Play** (play, emergency stop, loop count, speed). Below is a step table where each action can be edited directly.
 
-1. **F9** 开始录制：左/右/中键点击、双击、拖拽、滚轮都会被捕获（**纯鼠标移动不记录**）。再按 **F9** 停止。
-2. 停止后自动进入**调整阶段**：屏幕最顶层出现半透明矩形（每个锚点一个）和相邻矩形间的连线。直接**拖矩形主体移动位置、拖角点改大小**（其余区域点击穿透到桌面）。点「✓ 完成编辑」退出。
-3. 也可在步骤表格里编辑坐标、**延迟(ms)** 与**延迟最大**（两者构成随机区间，回放时在 `[延迟, 延迟最大]` 之间随机取值；留空或小于「延迟」则固定按「延迟」）；用**移动**列选择到达该步的方式——**Straight**（直线插值）或 **Human**（带抖动的人手曲线，默认）。还可增删、上下移、插入等待。
-4. 在「播放」工具栏设置循环次数与倍速，**F10** 播放：按每行的「移动」模式到达落点，并在矩形内随机取点，每次循环落点略有不同。
-5. **F12** 随时紧急停止（播放/录制都停）。
-6. 保存/加载 `.json` 脚本（含矩形目标）。「保存…」对话框的默认文件名按**非等待类步数**与当前时间自动生成，形如 `macro-5steps-20260725-1430.json`；旧脚本按单点兼容加载。
+1. **F9** to start recording: left/right/middle clicks, double-clicks, drags, and scroll wheel are captured (**plain mouse movement is not recorded**). Press **F9** again to stop.
+2. After stopping, an **adjust phase** opens: semi-transparent rectangles appear on top of the screen (one per anchor) with connectors between neighbors. **Drag a rectangle body to move it, drag a corner handle to resize** (other areas click through to the desktop). Click «✓ Finish Edit» to exit.
+3. You can also edit coordinates, **Delay(ms)** and **Max delay** in the step table (they form a random range; playback picks uniformly in `[Delay, MaxDelay]`; if empty or `< Delay`, the fixed `Delay` is used); choose how the cursor reaches each step via the **Move** column — **Straight** (linear interpolation) or **Human** (jittered human-like curve, default). You can also add/remove steps, reorder, and insert waits.
+4. On the **Play** toolbar set loop count and speed, then **F10** to play: the cursor travels to each landing point in the row's Move mode, landing at a random spot inside the target rectangle — so each loop lands slightly differently.
+5. **F12** for emergency stop anytime (stops both playback and recording).
+6. Save/load `.json` scripts (including rectangle targets). The **Save…** dialog's default filename is generated from the **non-wait step count** and the current time, e.g. `macro-5steps-20260725-1430.json`; older single-point scripts load compatibly.
 
-## 热键默认
-| 键 | 功能 |
-|---|---|
-| F9 | 录制 开/关 |
-| F10 | 播放 |
-| F12 | 紧急停止 |
+## Default Hotkeys
+| Key | Action |
+|-----|--------|
+| F9  | Record toggle |
+| F10 | Play |
+| F12 | Emergency stop |
 
-## 架构
-见 `docs/superpowers/specs/2026-07-23-automouse-design.md`。
+## Language
+
+The UI defaults to English and remembers your choice. Switch language from the dropdown on the Play toolbar. You can import additional language packs (`.json`) via **Import Language…** or export a translation template via **Export Template…**. Imported packs live in `%AppData%/AutoMouse/langs/`.
+
+## Architecture
+See `docs/superpowers/specs/2026-07-23-automouse-design.md`.
