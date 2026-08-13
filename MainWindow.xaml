@@ -34,27 +34,27 @@
         </Style>
         <Style x:Key="RecordToggleButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}">
             <Setter Property="Appearance" Value="Primary"/>
-            <Setter Property="Content" Value="● 录制 (F9)"/>
+            <Setter Property="Content" Value="{loc:Localize btn.record}"/>
             <Setter Property="Command" Value="{Binding ToggleRecordCommand}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Recording}">
-                    <Setter Property="Content" Value="⏸ 暂停 (F9)"/>
+                    <Setter Property="Content" Value="{loc:Localize btn.pause}"/>
                     <Setter Property="Command" Value="{Binding TogglePauseCommand}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Paused}">
-                    <Setter Property="Content" Value="▶ 继续 (F9)"/>
+                    <Setter Property="Content" Value="{loc:Localize btn.resume}"/>
                     <Setter Property="Command" Value="{Binding TogglePauseCommand}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="PlayStopButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource ToolbarButton}">
             <Setter Property="Appearance" Value="Primary"/>
-            <Setter Property="Content" Value="▶ 播放 (F10)"/>
+            <Setter Property="Content" Value="{loc:Localize btn.play}"/>
             <Setter Property="Command" Value="{Binding PlayCommand}"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding State}" Value="{x:Static vm:AppState.Playing}">
                     <Setter Property="Appearance" Value="Danger"/>
-                    <Setter Property="Content" Value="■ 停止 (F10)"/>
+                    <Setter Property="Content" Value="{loc:Localize btn.stop}"/>
                     <Setter Property="Command" Value="{Binding EmergencyStopCommand}"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -198,40 +198,40 @@
                 </UniformGrid>
                 <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="宽:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.width}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding Width, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="高:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.height}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding Height, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                 </UniformGrid>
                 <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="终宽:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.endWidth}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding DragEndWidth, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="终高:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.endHeight}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding DragEndHeight, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                 </UniformGrid>
                 <UniformGrid Columns="2" Rows="0" Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="延迟:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.delay}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding DelayBeforeMs, UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="最大:" Style="{StaticResource FieldLabel}" Width="34"/>
+                        <TextBlock Text="{loc:Localize lbl.delayMax}" Style="{StaticResource FieldLabel}" Width="34"/>
                         <ui:TextBox Width="72" Text="{Binding DelayMaxMs, TargetNullValue='', UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
                 </UniformGrid>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                    <TextBlock Text="运动:" Style="{StaticResource FieldLabel}" Width="34"/>
+                    <TextBlock Text="{loc:Localize lbl.move}" Style="{StaticResource FieldLabel}" Width="34"/>
                     <ComboBox Width="108" ItemsSource="{Binding Source={StaticResource MoveModes}}"
                               SelectedItem="{Binding MoveMode, UpdateSourceTrigger=PropertyChanged}"/>
                 </StackPanel>
-                <CheckBox Content="启用播放(勾选后才参与循环)" IsChecked="{Binding IsEnabled}"/>
+                <CheckBox Content="{loc:Localize chk.enablePlay}" IsChecked="{Binding IsEnabled}"/>
             </StackPanel>
         </DataTemplate>
     </ui:FluentWindow.Resources>
@@ -247,13 +247,13 @@
 
         <TabControl Margin="0" Padding="0" Background="Transparent" SelectionChanged="TabControl_SelectionChanged">
             <!-- 录制页 -->
-            <TabItem Header="● 录制" FontSize="13" Padding="16,7">
+            <TabItem Header="{loc:Localize tab.record}" FontSize="13" Padding="16,7">
                 <DockPanel Margin="16,12,16,16">
                     <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="0,0,0,12">
                         <ui:Button Style="{StaticResource RecordToggleButtonStyle}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="清空"
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.clear}"
                                    Command="{Binding ClearCommand}"/>
-                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="保存…"
+                        <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.save}"
                                    Command="{Binding SaveCommand}" Margin="20,0,0,0"/>
                     </StackPanel>
 
@@ -271,11 +271,11 @@
                                   BorderThickness="0"
                                   Background="Transparent">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="类型" Binding="{Binding Type}" Width="100"/>
+                                <DataGridTextColumn Header="{loc:Localize col.type}" Binding="{Binding Type}" Width="100"/>
                                 <DataGridTextColumn Header="X" Binding="{Binding X}" Width="60"/>
                                 <DataGridTextColumn Header="Y" Binding="{Binding Y}" Width="60"/>
-                                <DataGridTextColumn Header="详情" Binding="{Binding Detail}" Width="*"/>
-                                <DataGridTemplateColumn Header="操作" Width="190">
+                                <DataGridTextColumn Header="{loc:Localize col.detail}" Binding="{Binding Detail}" Width="*"/>
+                                <DataGridTemplateColumn Header="{loc:Localize col.action}" Width="190">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal">
@@ -299,22 +299,22 @@
             </TabItem>
 
             <!-- 播放页：多操作管理 + 两级流程图 -->
-            <TabItem Header="▶ 播放" FontSize="13" Padding="16,7">
+            <TabItem Header="{loc:Localize tab.play}" FontSize="13" Padding="16,7">
                 <DockPanel Margin="16,12,16,16">
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="加载…" Command="{Binding LoadCommand}"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.load}" Command="{Binding LoadCommand}"/>
                             <ui:Button Style="{StaticResource PlayStopButtonStyle}"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="🗑 删除操作" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
-                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="📁 保存位置" Command="{Binding ChooseSaveFolderCommand}"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Danger" Content="{loc:Localize btn.deleteOp}" Command="{Binding DeleteOperationCommand}" Margin="20,0,0,0"/>
+                            <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary" Content="{loc:Localize btn.saveFolder}" Command="{Binding ChooseSaveFolderCommand}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="循环次数:" Style="{StaticResource FieldLabel}"/>
+                            <TextBlock Text="{loc:Localize lbl.loopCount}" Style="{StaticResource FieldLabel}"/>
                             <ui:TextBox Width="80" Text="{Binding LoopCount, UpdateSourceTrigger=PropertyChanged}"/>
-                            <TextBlock Text="倍速:" Style="{StaticResource FieldLabel}" Margin="18,0,0,0"/>
+                            <TextBlock Text="{loc:Localize lbl.speed}" Style="{StaticResource FieldLabel}" Margin="18,0,0,0"/>
                             <ComboBox Width="90" ItemsSource="{StaticResource SpeedOptions}" SelectedItem="{Binding SpeedMultiplier}"/>
                             <TextBlock VerticalAlignment="Center" Margin="18,0,0,0" Opacity="0.55"
-                                       Text="点左侧节点选中 → 顶部播放；右侧可编辑参数、勾选要播放的节点"/>
+                                       Text="{loc:Localize hint.playSelect}"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -354,7 +354,7 @@
                                                     <TextBlock Text="🎬" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                     <TextBlock VerticalAlignment="Center" Opacity="0.55" Margin="10,0,0,0"
-                                                               Text="{Binding Steps.Count, StringFormat={}{0} 个节点}"/>
+                                                               Text="{loc:Localize op.nodeCount, Arg0={Binding Steps.Count}}"/>
                                                 </StackPanel>
                                                 <ItemsControl ItemsSource="{Binding Steps}"
                                                               AlternationCount="{Binding Steps.Count}"
@@ -374,9 +374,9 @@
                                 <Grid>
                                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="16,14">
                                         <StackPanel>
-                                            <TextBlock Text="节点属性" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                            <TextBlock Text="{loc:Localize lbl.nodeProps}" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                             <ui:Button Style="{StaticResource ToolbarButton}" Appearance="Secondary"
-                                                       Content="📍 显示轨迹" Command="{Binding ShowTrajectoryCommand}"
+                                                       Content="{loc:Localize btn.showTrajectory}" Command="{Binding ShowTrajectoryCommand}"
                                                        Margin="0,0,0,12"/>
                                             <ContentControl Content="{Binding SelectedStep}"
                                                             ContentTemplate="{StaticResource StepPropsTemplate}"/>
@@ -384,7 +384,7 @@
                                     </ScrollViewer>
                                     <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
                                                MaxWidth="220" TextAlignment="Center" Opacity="0.5"
-                                               Text="← 点击左侧节点选中并查看属性&#x0a;点「显示轨迹」可全屏查看真实路径(按 Esc 关闭)">
+                                               Text="{loc:Localize hint.clickNode}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
