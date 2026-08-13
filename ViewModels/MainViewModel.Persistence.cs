@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using AutoMouse.Core;
+using AutoMouse.Localization;
 using AutoMouse.Persistence;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -19,11 +20,11 @@ public partial class MainViewModel
         if (State == AppState.Editing) { _overlays.Hide(); State = AppState.Idle; }
         var op = RecordingOperation;
         if (op is null) return;
-        if (op.Steps.Count == 0) { Status = "未捕获任何点击/滚动，无需保存"; return; }
+        if (op.Steps.Count == 0) { Status = Loc.T("status.noCaptureNoSave"); return; }
         var settings = AppSettingsStore.Load();
         var dlg = new SaveFileDialog
         {
-            Filter = "AutoMouse 脚本 (*.json)|*.json",
+            Filter = Loc.T("dialog.scriptFilter"),
             FileName = op.FilePath is not null ? Path.GetFileName(op.FilePath) : DefaultSaveFileName(op.Steps),
             InitialDirectory = Directory.Exists(settings.DefaultSaveFolder) ? settings.DefaultSaveFolder : "",
         };
@@ -39,7 +40,7 @@ public partial class MainViewModel
         };
         ScriptRepository.Save(script, dlg.FileName);
         RecentScriptsStore.AddPath(dlg.FileName);
-        Status = $"已保存操作「{op.Name}」到 {dlg.FileName}";
+        Status = Loc.T("status.saved", op.Name, dlg.FileName);
     }
 
     /// <summary>松手即自动落盘：overlay 拖拽改锚点(大小/位置)、或播放页 ↑/↓/✕ 改步骤后，若该操作已存过
@@ -69,11 +70,11 @@ public partial class MainViewModel
                 };
             }
             ScriptRepository.Save(script, op.FilePath);
-            Status = $"已自动保存「{op.Name}」";
+            Status = Loc.T("status.autoSaved", op.Name);
         }
         catch (Exception ex)
         {
-            Status = $"自动保存失败：{ex.Message}";
+            Status = Loc.T("status.autoSaveFail", ex.Message);
         }
     }
 
@@ -88,7 +89,7 @@ public partial class MainViewModel
     private void Load()
     {
         if (State == AppState.Editing) { _overlays.Hide(); State = AppState.Idle; }
-        var dlg = new OpenFileDialog { Filter = "AutoMouse 脚本 (*.json)|*.json" };
+        var dlg = new OpenFileDialog { Filter = Loc.T("dialog.scriptFilter") };
         if (dlg.ShowDialog() != true) return;
         var script = ScriptRepository.Load(dlg.FileName);
         var op = new Operation
@@ -102,7 +103,7 @@ public partial class MainViewModel
         SelectedOperation = op;
         LoopCount = script.LoopCount;
         SpeedMultiplier = script.SpeedMultiplier;
-        Status = $"已加载操作「{op.Name}」（{op.Steps.Count} 步）";
+        Status = Loc.T("status.loaded", op.Name, op.Steps.Count);
     }
 
     [RelayCommand(CanExecute = nameof(CanDeleteOperation))]
@@ -111,7 +112,7 @@ public partial class MainViewModel
         _overlays.Hide(); // hide full-screen trajectory so the confirm box is visible and no stale path remains
         var op = SelectedOperation;
         if (op is null) return;
-        var result = MessageBox.Show($"确定删除操作「{op.Name}」？", "确认删除",
+        var result = MessageBox.Show(Loc.T("dialog.confirmDelete", op.Name), Loc.T("dialog.confirmDeleteTitle"),
             MessageBoxButton.OKCancel, MessageBoxImage.Warning);
         if (result != MessageBoxResult.OK) return;
         if (op.FilePath is not null) RecentScriptsStore.RemovePath(op.FilePath);
@@ -120,7 +121,7 @@ public partial class MainViewModel
         SelectedOperation = Operations.Count == 0
             ? null
             : index < Operations.Count ? Operations[index] : Operations[^1];
-        Status = $"已删除操作「{op.Name}」";
+        Status = Loc.T("status.deletedOp", op.Name);
     }
     private bool CanDeleteOperation() => (State == AppState.Idle || State == AppState.Editing) && SelectedOperation is not null;
 
@@ -147,8 +148,8 @@ public partial class MainViewModel
         }
         foreach (var m in missing) RecentScriptsStore.RemovePath(m);
         if (missing.Count > 0)
-            MessageBox.Show("以下脚本文件缺失，已从历史移除：\n" + string.Join("\n", missing.Select(Path.GetFileName)),
-                "部分脚本缺失", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Loc.T("dialog.missingBody", string.Join("\n", missing.Select(Path.GetFileName))),
+                Loc.T("dialog.missingTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     [RelayCommand]
@@ -157,13 +158,13 @@ public partial class MainViewModel
         var settings = AppSettingsStore.Load();
         using var dlg = new System.Windows.Forms.FolderBrowserDialog
         {
-            Description = "选择脚本默认保存文件夹",
+            Description = Loc.T("dialog.folderDesc"),
             SelectedPath = Directory.Exists(settings.DefaultSaveFolder) ? settings.DefaultSaveFolder : "",
         };
         if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
         settings.DefaultSaveFolder = dlg.SelectedPath;
         AppSettingsStore.Save(settings);
-        Status = $"默认保存位置已设为：{dlg.SelectedPath}";
+        Status = Loc.T("status.saveFolderSet", dlg.SelectedPath);
     }
 
     private bool CanSaveOrLoad() => State == AppState.Idle || State == AppState.Editing;

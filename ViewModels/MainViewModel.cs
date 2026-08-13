@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Threading;
 using AutoMouse.Core;
+using AutoMouse.Localization;
 using AutoMouse.Overlay;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -30,7 +31,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _speedMultiplier = 1.0;
     [ObservableProperty] private ActionStep? _selectedStep;
     [ObservableProperty] private int _currentStepIndex = -1;
-    [ObservableProperty] private string _status = "空闲 (F9 录制 · F10 播放 · F12 紧急停止)";
+    [ObservableProperty] private string _status = Loc.T("status.idle");
 
     public MainViewModel()
     {

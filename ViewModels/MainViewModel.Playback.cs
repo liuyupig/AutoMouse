@@ -2,6 +2,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AutoMouse.Core;
+using AutoMouse.Localization;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AutoMouse.ViewModels;
@@ -49,7 +50,7 @@ public partial class MainViewModel
         var enabledSteps = steps.Where(s => s.IsEnabled).ToList();
         if (enabledSteps.Count == 0)
         {
-            Status = "未勾选任何节点，请展开操作勾选要播放的步骤";
+            Status = Loc.T("status.noStepsChecked");
             return;
         }
 
@@ -68,14 +69,14 @@ public partial class MainViewModel
             var progress = new Progress<PlaybackProgress>(p =>
             {
                 CurrentStepIndex = p.StepIndex;
-                Status = $"播放「{SelectedOperation?.Name}」· 第 {p.StepIndex + 1}/{p.TotalSteps} 步（循环 {p.LoopIndex + 1}）";
+                Status = Loc.T("status.playing", SelectedOperation?.Name, p.StepIndex + 1, p.TotalSteps, p.LoopIndex + 1);
             });
             await _player.PlayAsync(script, _playCts.Token, progress);
-            Status = "播放完成";
+            Status = Loc.T("status.playDone");
         }
         catch (OperationCanceledException)
         {
-            Status = "已停止";
+            Status = Loc.T("status.stopped");
         }
         finally
         {
@@ -91,7 +92,7 @@ public partial class MainViewModel
     {
         _overlays.Hide();
         State = AppState.Idle;
-        Status = $"已完成编辑（{SelectedOperation?.Steps.Count ?? 0} 步）";
+        Status = Loc.T("status.editDone", SelectedOperation?.Steps.Count ?? 0);
     }
     private bool IsEditing() => State == AppState.Editing;
 
@@ -100,7 +101,7 @@ public partial class MainViewModel
     {
         _playCts?.Cancel();
         if (State == AppState.Recording || State == AppState.Paused) StopRecordCore();
-        Status = "已紧急停止";
+        Status = Loc.T("status.emergencyStopped");
     }
 
     /// <summary>点击 🎬 操作卡片：选中该操作并弹出全屏 overlay，预览该操作的真实播放路径（Human/Straight
@@ -172,7 +173,7 @@ public partial class MainViewModel
         if (step is null || steps is null) return;
         steps.Remove(step);
         if (ReferenceEquals(SelectedStep, step)) SelectedStep = null;
-        Status = $"已删除节点（剩余 {steps.Count} 步）";
+        Status = Loc.T("status.deletedNode", steps.Count);
         RefreshPlayTrajectory();
         // 已存档的操作：AutoSave 会把状态覆盖为「已自动保存」；未存档则保留上面的删除提示。
         AutoSaveEditedOperation(SelectedOperation);

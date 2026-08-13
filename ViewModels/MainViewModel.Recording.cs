@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using AutoMouse.Core;
+using AutoMouse.Localization;
 using CommunityToolkit.Mvvm.Input;
 
 namespace AutoMouse.ViewModels;
@@ -23,9 +24,9 @@ public partial class MainViewModel
         }
         Status = State switch
         {
-            AppState.Recording => $"录制中 · 已捕获 {list.Count} 步",
-            AppState.Paused => $"已暂停录制 · 已捕获 {list.Count} 步（再按继续 / F9）",
-            _ => $"已录制 {list.Count} 步",
+            AppState.Recording => Loc.T("status.recording", list.Count),
+            AppState.Paused => Loc.T("status.paused", list.Count),
+            _ => Loc.T("status.recorded", list.Count),
         };
     }
 
@@ -36,13 +37,13 @@ public partial class MainViewModel
         {
             _recorder.Pause();
             State = AppState.Paused;
-            Status = "已暂停录制（再按继续 / F9）";
+            Status = Loc.T("status.pausedHint");
         }
         else if (State == AppState.Paused)
         {
             _recorder.Resume();
             State = AppState.Recording;
-            Status = "录制中…（再按暂停 / F9）";
+            Status = Loc.T("status.recordingHint");
         }
     }
     private bool CanPause() => State == AppState.Recording || State == AppState.Paused;
@@ -74,11 +75,11 @@ public partial class MainViewModel
             _recorder.Start();
             State = AppState.Recording;     // set before ShowRecordingOverlay: empty-steps overlay must show during recording
             ShowRecordingOverlay();          // show anchors + connectors (no handles) as you record
-            Status = "录制中…（再按 F9 停止）";
+            Status = Loc.T("status.recordingStopHint");
         }
         catch (Win32Exception ex)
         {
-            Status = $"录制启动失败：{ex.Message}";
+            Status = Loc.T("status.recordFail", ex.Message);
         }
     }
 
@@ -90,19 +91,19 @@ public partial class MainViewModel
         if (steps is null || steps.Count == 0)
         {
             State = AppState.Idle;
-            Status = "未捕获任何点击/滚动";
+            Status = Loc.T("status.noCapture");
             return;
         }
         if (op is not null && !Operations.Contains(op)) Operations.Add(op); // publish to the Play page
         if (_overlays.ShowEdit(SelectedOperation?.Steps, RefreshEditedStep))
         {
             State = AppState.Editing;
-            Status = $"已录制 {steps.Count} 步 · 拖拽矩形调整，完成后点「完成编辑」";
+            Status = Loc.T("status.recordedEdit", steps.Count);
         }
         else
         {
             State = AppState.Idle;
-            Status = $"已录制 {steps.Count} 步 · 调整层不可用，可在表格编辑";
+            Status = Loc.T("status.recordedNoEdit", steps.Count);
         }
     }
 
@@ -123,7 +124,7 @@ public partial class MainViewModel
         if (State == AppState.Paused) { _recorder.Stop(); _overlays.Hide(); State = AppState.Idle; }
         if (State == AppState.Editing) { _overlays.Hide(); State = AppState.Idle; }
         RecordingOperation = null; // discard current recording; saved ops in Operations keep their steps
-        Status = "已清空当前录制";
+        Status = Loc.T("status.cleared");
     }
     private bool CanClearRecord() => (State == AppState.Idle || State == AppState.Editing || State == AppState.Paused) && RecordingOperation is not null;
 
@@ -135,7 +136,7 @@ public partial class MainViewModel
         if (step is null || steps is null) return;
         steps.Remove(step);
         if (ReferenceEquals(SelectedStep, step)) SelectedStep = null;
-        Status = $"已删除节点（剩余 {steps.Count} 步）";
+        Status = Loc.T("status.deletedNode", steps.Count);
         _overlays.Redraw();
     }
     private bool CanDeleteRecordStep(ActionStep? step)
