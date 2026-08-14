@@ -41,7 +41,7 @@ dotnet test AutoMouse.Tests
 
 ## 语言
 
-界面默认英文并记住你的选择。在标题栏的下拉框切换语言。要新增语言，把符合内置包格式（含 `displayName`）的语言包 `.json` 放进 `%AppData%/AutoMouse/langs/`，下次启动会自动检测并出现在下拉框里。
+界面默认英文并记住你的选择。在标题栏的下拉框切换语言。要新增语言，把符合内置包格式（含 `displayName`）的语言包 `.json` 放进 `AutoMouse.exe` 旁边的 `langs` 文件夹，下次启动会自动检测并出现在下拉框里。
 
 ## 架构
 见 `docs/superpowers/specs/2026-07-23-automouse-design.md`。

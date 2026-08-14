@@ -41,7 +41,7 @@ The main window has two toolbars across the top: **Record/Edit** (record toggle,
 
 ## Language
 
-The UI defaults to English and remembers your choice. Switch language from the dropdown in the title bar. To add a language, drop a language-pack `.json` (matching the built-in pack schema, with a `displayName`) into `%AppData%/AutoMouse/langs/` — it is detected and listed in the dropdown automatically on the next launch.
+The UI defaults to English and remembers your choice. Switch language from the dropdown in the title bar. To add a language, drop a language-pack `.json` (matching the built-in pack schema, with a `displayName`) into the `langs` folder next to `AutoMouse.exe` — it is detected and listed in the dropdown automatically on the next launch.
 
 ## Architecture
 See `docs/superpowers/specs/2026-07-23-automouse-design.md`.
