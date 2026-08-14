@@ -3,8 +3,8 @@ using Xunit;
 
 namespace AutoMouse.Tests;
 
-// Shares the "AppDataRoot" collection with AppSettingsStoreTests and ExternalPackTests:
-// all three redirect the static AppSettingsStore.AppDataRoot, so xUnit must run them serially
+// Shares the "AppDataRoot" collection with AppSettingsStoreTests:
+// both redirect the static AppSettingsStore.AppDataRoot, so xUnit must run them serially
 // to avoid cross-pollination between concurrent tests.
 [Collection("AppDataRoot")]
 public class AppSettingsLanguageTests

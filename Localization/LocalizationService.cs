@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace AutoMouse.Localization;
 
-/// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus (Task 3)
+/// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus
 /// external packs from the langs folder next to the exe. Lookups fall back to "en" then to the key itself.
 /// Raises PropertyChanged("Item[]") on SetCulture — the WPF sentinel that refreshes every [key]
 /// indexer binding, so all {loc:Localize} targets re-resolve. Works in Style setters and DataTemplates
@@ -27,7 +27,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>Load built-in embedded packs. External packs are merged in by ReloadExternal (Task 3).</summary>
+    /// <summary>Load built-in embedded packs. External packs are merged in by ReloadExternal.</summary>
     public void Initialize()
     {
         _packs.Clear();
