@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using AutoMouse.Localization;
-using AutoMouse.Persistence;
 using Xunit;
 
 namespace AutoMouse.Tests;
@@ -74,27 +73,26 @@ public class LocalizationServiceTests
     }
 }
 
-/// <summary>xUnit serializes tests in the same collection. AppSettingsStoreTests and ExternalPackTests
-/// both redirect the shared static AppSettingsStore.AppDataRoot; running them concurrently corrupts
-/// each other's temp paths. Pinning them to one collection removes the race without touching product code.</summary>
-[Collection("AppDataRoot")]
+/// <summary>xUnit serializes tests in the same collection. These tests redirect the shared static
+/// LocalizationService.LangDir; running them concurrently corrupts each other's temp paths.
+/// Pinning them to one collection removes the race without touching product code.</summary>
+[Collection("LangDir")]
 public class ExternalPackTests
 {
+    private static readonly string DefaultLangDir =
+        Path.Combine(AppContext.BaseDirectory, "langs");
+
     private static string TempLangDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"am-lang-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
-        AppSettingsStore.AppDataRoot = dir;   // internal setter; redirects LangDir (= dir/langs)
+        LocalizationService.LangDir = dir;   // internal setter; the dir IS the langs folder now
         return dir;
     }
 
-    // Brief's prose and LangDir implementation put packs at AppDataRoot/langs/{culture}.json;
-    // the brief's verbatim test asserts used a bare dir/{culture}.json path that never matches
-    // LangDir and would always fail. WritePackToLangs writes where ReloadExternal actually scans.
-    private static void WritePackToLangs(string dir, string culture, string display, Dictionary<string, string> keys)
+    // Packs live directly in LangDir ({culture}.json); ReloadExternal scans LangDir\*.json.
+    private static void WritePackToLangs(string langDir, string culture, string display, Dictionary<string, string> keys)
     {
-        var langDir = Path.Combine(dir, "langs");
-        Directory.CreateDirectory(langDir);
         var pack = new LanguagePack { Culture = culture, DisplayName = display, Keys = keys };
         File.WriteAllText(Path.Combine(langDir, culture + ".json"),
             JsonSerializer.Serialize(pack));
@@ -116,7 +114,7 @@ public class ExternalPackTests
         }
         finally
         {
-            AppSettingsStore_AppDataRoot_Reset();
+            LocalizationService.LangDir = DefaultLangDir;
             if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
@@ -133,14 +131,14 @@ public class ExternalPackTests
             var svc = new LocalizationService();
             svc.Initialize();
             Assert.True(svc.ImportLanguage(src));
-            Assert.True(File.Exists(Path.Combine(dir, "langs", "tlh.json")));
+            Assert.True(File.Exists(Path.Combine(dir, "tlh.json")));
             svc.ReloadExternal();
             svc.SetCulture("tlh");
             Assert.Equal("Qo'", svc["status.idle"]);
         }
         finally
         {
-            AppSettingsStore_AppDataRoot_Reset();
+            LocalizationService.LangDir = DefaultLangDir;
             if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
@@ -159,7 +157,7 @@ public class ExternalPackTests
         }
         finally
         {
-            AppSettingsStore_AppDataRoot_Reset();
+            LocalizationService.LangDir = DefaultLangDir;
             if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
@@ -213,12 +211,8 @@ public class ExternalPackTests
         }
         finally
         {
-            AppSettingsStore_AppDataRoot_Reset();
+            LocalizationService.LangDir = DefaultLangDir;
             if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
     }
-
-    private static void AppSettingsStore_AppDataRoot_Reset()
-        => AppSettingsStore.AppDataRoot =
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AutoMouse");
 }

@@ -5,7 +5,6 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
-using AutoMouse.Persistence;
 
 namespace AutoMouse.Localization;
 
@@ -79,8 +78,10 @@ public sealed class LocalizationService : INotifyPropertyChanged
         return _packs.TryGetValue(culture, out var pack) && pack.Keys.TryGetValue(key, out value);
     }
 
-    public static string LangDir => Path.Combine(
-        AppSettingsStore.AppDataRoot, "langs");
+    /// <summary>外部语言包目录：exe 同级的 langs 文件夹(便携式——拷走整个软件目录即带走语言)。
+    /// internal set 仅供测试重定向；运行路径只读不写。</summary>
+    internal static string LangDir { get; set; } =
+        Path.Combine(AppContext.BaseDirectory, "langs");
 
     public IReadOnlyList<(string Culture, string DisplayName)> AvailableCultures
         => _packs.Values.Select(p => (p.Culture, p.DisplayName)).OrderBy(t => t.Culture).ToList();
