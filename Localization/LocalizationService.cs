@@ -9,7 +9,7 @@ using System.Text.Json;
 namespace AutoMouse.Localization;
 
 /// <summary>Singleton INPC localization source. Loads built-in embedded JSON packs plus (Task 3)
-/// external packs from %AppData%/AutoMouse/langs. Lookups fall back to "en" then to the key itself.
+/// external packs from the langs folder next to the exe. Lookups fall back to "en" then to the key itself.
 /// Raises PropertyChanged("Item[]") on SetCulture — the WPF sentinel that refreshes every [key]
 /// indexer binding, so all {loc:Localize} targets re-resolve. Works in Style setters and DataTemplates
 /// because LocalizeExtension returns bindings (applied per element), not captured targets.
@@ -86,7 +86,7 @@ public sealed class LocalizationService : INotifyPropertyChanged
     public IReadOnlyList<(string Culture, string DisplayName)> AvailableCultures
         => _packs.Values.Select(p => (p.Culture, p.DisplayName)).OrderBy(t => t.Culture).ToList();
 
-    /// <summary>Scan %AppData%/AutoMouse/langs/*.json and merge (external overrides built-in same culture).</summary>
+    /// <summary>Scan the langs folder next to the exe (*.json) and merge (external overrides built-in same culture).</summary>
     public void ReloadExternal()
     {
         if (!Directory.Exists(LangDir)) return;
